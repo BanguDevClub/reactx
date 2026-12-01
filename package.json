@@ -25,10 +25,16 @@
     "url": "https://github.com/BanguDevClub/reactx/issues"
   },
   "license": "MIT",
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
+    "cf:dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:dry-run": "npm run build && wrangler deploy --dry-run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -39,25 +45,30 @@
     "test:coverage": "vitest run --coverage",
     "validate": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build",
     "check": "npm run validate",
-    "clean": "node -e \"import('node:fs').then(fs => ['dist', 'coverage', '.vite', 'node_modules/.vite'].forEach(p => fs.rmSync(p, { recursive: true, force: true })))\"",
-    "clean:all": "node -e \"import('node:fs').then(fs => ['dist', 'coverage', '.vite', 'node_modules'].forEach(p => fs.rmSync(p, { recursive: true, force: true })))\"",
+    "clean": "node -e \"import('node:fs').then(fs => ['dist', 'coverage', '.vite', '.vitest', '.wrangler', 'node_modules/.vite'].forEach(p => fs.rmSync(p, { recursive: true, force: true })))\"",
+    "clean:all": "node -e \"import('node:fs').then(fs => ['dist', 'coverage', '.vite', '.vitest', '.wrangler', 'node_modules'].forEach(p => fs.rmSync(p, { recursive: true, force: true })))\"",
     "reinstall": "npm run clean:all && npm install"
   },
   "dependencies": {
-    "three": "^0.175.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.24.0",
-    "@types/node": "^22.14.0",
-    "@types/three": "^0.175.0",
-    "@vitest/coverage-v8": "^3.1.1",
-    "eslint": "^9.24.0",
-    "eslint-config-prettier": "^10.1.2",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.3",
-    "typescript-eslint": "^8.29.1",
-    "vite": "^6.2.5",
-    "vitest": "^3.1.1"
+    "prettier": "^3.10.1",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.74.0",
+    "typescript-native": "npm:typescript@^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.170.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

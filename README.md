@@ -1,8 +1,9 @@
 # ReactX
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-000000?style=flat-square&logo=three.js&logoColor=white)](https://threejs.org/)
 [![Web Audio API](https://img.shields.io/badge/Web%20Audio%20API-8--Bit%20Synth-00f0ff?style=flat-square)](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-00ff9d?style=flat-square)](./LICENSE)
 
 > **High-velocity 3D minimalist reaction game with infinite lanes, progressive speed boosts, and procedural 8-bit electro audio-reactive visuals.**
@@ -59,7 +60,7 @@ Repository: **[https://github.com/BanguDevClub/reactx](https://github.com/BanguD
 
 ### Prerequisites
 
-- **Node.js** `>= 20`
+- **Node.js** `>= 22.13` (or `>= 24`)
 - **npm** `>= 10`
 
 ### Installation & Development
@@ -77,24 +78,27 @@ Open the local Vite URL printed in your terminal (default `http://localhost:5173
 
 ## QoL Commands (`npm` Scripts)
 
-| Command                 | Description                                                                 |
-| :---------------------- | :-------------------------------------------------------------------------- |
-| `npm run dev`           | Start local Vite development server with HMR                                |
-| `npm run build`         | Run TypeScript typecheck and create production bundle in `dist/`            |
-| `npm run preview`       | Preview the production build locally on port `4173`                         |
-| `npm run typecheck`     | Run strict TypeScript type checking (`tsc --noEmit`)                        |
-| `npm run lint`          | Lint all TypeScript files with ESLint (`strictTypeChecked`)                 |
-| `npm run lint:fix`      | Auto-fix ESLint issues where possible                                       |
-| `npm run format`        | Format project files with Prettier                                          |
-| `npm run format:check`  | Verify formatting with Prettier without modifying files                     |
-| `npm run test`          | Run all Vitest unit tests                                                   |
-| `npm run test:watch`    | Run Vitest in interactive watch mode                                        |
-| `npm run test:coverage` | Run Vitest with V8 code coverage report                                     |
-| `npm run validate`      | Full quality gate: `typecheck` + `lint` + `format:check` + `test` + `build` |
-| `npm run check`         | Alias for `npm run validate`                                                |
-| `npm run clean`         | Remove build, Vite cache, and coverage artifacts                            |
-| `npm run clean:all`     | Remove build artifacts, caches, and `node_modules`                          |
-| `npm run reinstall`     | Clean everything and perform a fresh `npm install`                          |
+| Command                  | Description                                                                  |
+| :----------------------- | :--------------------------------------------------------------------------- |
+| `npm run dev`            | Start local Vite development server with HMR                                 |
+| `npm run build`          | Run TypeScript typecheck and create production bundle in `dist/`             |
+| `npm run preview`        | Preview the production build locally on port `4173`                          |
+| `npm run cf:dev`         | Build and preview locally on the Cloudflare Workers runtime (`wrangler dev`) |
+| `npm run deploy`         | Build production bundle and deploy to Cloudflare Workers (`reactx`)          |
+| `npm run deploy:dry-run` | Build and validate the Cloudflare Workers bundle without uploading           |
+| `npm run typecheck`      | Run strict TypeScript type checking (`tsc --noEmit`)                         |
+| `npm run lint`           | Lint all TypeScript files with ESLint (`strictTypeChecked`)                  |
+| `npm run lint:fix`       | Auto-fix ESLint issues where possible                                        |
+| `npm run format`         | Format project files with Prettier                                           |
+| `npm run format:check`   | Verify formatting with Prettier without modifying files                      |
+| `npm run test`           | Run all Vitest unit tests                                                    |
+| `npm run test:watch`     | Run Vitest in interactive watch mode                                         |
+| `npm run test:coverage`  | Run Vitest with V8 code coverage report                                      |
+| `npm run validate`       | Full quality gate: `typecheck` + `lint` + `format:check` + `test` + `build`  |
+| `npm run check`          | Alias for `npm run validate`                                                 |
+| `npm run clean`          | Remove build, Vite cache, and coverage artifacts                             |
+| `npm run clean:all`      | Remove build artifacts, caches, and `node_modules`                           |
+| `npm run reinstall`      | Clean everything and perform a fresh `npm install`                           |
 
 ---
 

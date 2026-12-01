@@ -28,8 +28,10 @@ export class HudUI {
   private readonly touchRight = byId('touch-right', HTMLButtonElement);
 
   private readonly eqBars: HTMLDivElement[] = [];
+  private readonly callbacks: HudCallbacks;
 
-  constructor(private readonly callbacks: HudCallbacks) {
+  constructor(callbacks: HudCallbacks) {
+    this.callbacks = callbacks;
     for (let i = 0; i < 8; i += 1) {
       const bar = document.createElement('div');
       bar.className = 'hud-eq-bar';

@@ -12,6 +12,12 @@ dist-ssr/
 # Testing & coverage
 coverage/
 .nyc_output/
+.vitest/
+
+# Cloudflare Wrangler
+.wrangler/
+.dev.vars
+.dev.vars.*
 
 # Logs
 logs/

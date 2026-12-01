@@ -1,4 +1,6 @@
 dist
 coverage
+.vitest
+.wrangler
 node_modules
 package-lock.json

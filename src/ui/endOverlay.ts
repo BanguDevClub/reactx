@@ -21,8 +21,10 @@ export class EndOverlayUI {
   private readonly primaryLabel = byId('end-primary-label', HTMLElement);
   private readonly secondaryBtn = byId('end-secondary-btn', HTMLButtonElement);
   private readonly homeBtn = byId('end-home-btn', HTMLButtonElement);
+  private readonly callbacks: EndOverlayCallbacks;
 
-  constructor(private readonly callbacks: EndOverlayCallbacks) {
+  constructor(callbacks: EndOverlayCallbacks) {
+    this.callbacks = callbacks;
     this.primaryBtn.addEventListener('click', () => {
       this.callbacks.onPrimaryAction();
     });

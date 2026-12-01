@@ -17,8 +17,10 @@ export class PauseMenuUI {
   private readonly resumeBtn = byId('resume-btn', HTMLButtonElement);
   private readonly restartBtn = byId('pause-restart-btn', HTMLButtonElement);
   private readonly homeBtn = byId('pause-home-btn', HTMLButtonElement);
+  private readonly callbacks: PauseMenuCallbacks;
 
-  constructor(private readonly callbacks: PauseMenuCallbacks) {
+  constructor(callbacks: PauseMenuCallbacks) {
+    this.callbacks = callbacks;
     const handleSlider = (): void => {
       const track = Number(this.trackVolInput.value) / 100;
       const sfx = Number(this.sfxVolInput.value) / 100;

@@ -186,9 +186,9 @@ export class AudioEngine {
 
     this.syntheticBeatPulse = Math.max(0, this.syntheticBeatPulse - dt * 4.5);
 
-    let rawBass = 0;
-    let rawMid = 0;
-    let rawTreble = 0;
+    let rawBass: number;
+    let rawMid: number;
+    let rawTreble: number;
 
     const running = this.ctx !== null && this.ctx.state === 'running' && this.isPlayingTrack;
 
@@ -594,9 +594,8 @@ export class AudioEngine {
     }
 
     // Sub-octave sine reinforcement for full bottom end on drops & punches
-    let subOsc: OscillatorNode | null = null;
     if (fxMode === 'punch' || fxMode === 'reese' || fxMode === 'wobble') {
-      subOsc = this.ctx.createOscillator();
+      const subOsc = this.ctx.createOscillator();
       const subGain = this.ctx.createGain();
       subOsc.type = 'sine';
       subOsc.frequency.setValueAtTime(Math.max(28, freq * 0.5), time);
@@ -609,9 +608,8 @@ export class AudioEngine {
     }
 
     // Reese dual-detuned oscillator layer for wide drops & choruses
-    let detuneOsc: OscillatorNode | null = null;
     if (fxMode === 'reese') {
-      detuneOsc = this.ctx.createOscillator();
+      const detuneOsc = this.ctx.createOscillator();
       detuneOsc.type = 'sawtooth';
       detuneOsc.frequency.setValueAtTime(freq, time);
       detuneOsc.detune.setValueAtTime(16, time);

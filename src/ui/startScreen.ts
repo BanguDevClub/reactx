@@ -30,8 +30,10 @@ export class StartScreenUI {
   private readonly letterButtons = new Map<number, HTMLButtonElement>();
   private readonly diffButtons = new Map<DifficultyId, HTMLButtonElement>();
   private readonly spectrumBars: HTMLDivElement[] = [];
+  private readonly callbacks: StartScreenCallbacks;
 
-  constructor(private readonly callbacks: StartScreenCallbacks) {
+  constructor(callbacks: StartScreenCallbacks) {
+    this.callbacks = callbacks;
     this.buildWordmark();
     this.buildDifficultyButtons();
     this.buildSpectrumBars();

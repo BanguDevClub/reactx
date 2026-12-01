@@ -5,15 +5,25 @@ export default defineConfig({
   server: {
     port: 5173,
     open: false,
+    fs: {
+      strict: 'extended',
+    },
   },
   build: {
-    target: 'es2022',
+    target: 'baseline-widely-available',
+    minify: 'oxc',
+    cssMinify: 'lightningcss',
     sourcemap: false,
     chunkSizeWarningLimit: 700,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          three: ['three'],
+        codeSplitting: {
+          groups: [
+            {
+              name: 'three',
+              test: /node_modules[\\/]three[\\/]/,
+            },
+          ],
         },
       },
     },
@@ -22,6 +32,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    clearMocks: true,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],

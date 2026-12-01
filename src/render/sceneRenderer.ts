@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { AudioVisualMetrics } from '../audio/audioEngine.ts';
 import { BARRIER_HALF_SPAN_LANES, LANE_WIDTH } from '../config/constants.ts';
 import type { LevelConfig } from '../config/levels.ts';
@@ -107,9 +107,15 @@ export class SceneRenderer {
       this.renderer.extensions.has('EXT_color_buffer_half_float');
 
     if (supportsColorBufferFloat) {
+      const pixelRatio = this.renderer.getPixelRatio();
       const composer = new EffectComposer(this.renderer);
       composer.addPass(new RenderPass(this.scene, this.camera));
-      const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.24, 0.28, 0.62);
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width * pixelRatio, height * pixelRatio),
+        0.24,
+        0.28,
+        0.62,
+      );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
       this.composer = composer;
@@ -158,7 +164,6 @@ export class SceneRenderer {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.composer?.setSize(width, height);
-    this.bloomPass?.setSize(width, height);
   }
 
   render(
@@ -295,6 +300,7 @@ export class SceneRenderer {
 
   dispose(): void {
     this.disposed = true;
+    this.bloomPass?.dispose();
     this.composer?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
