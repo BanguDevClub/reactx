@@ -1,0 +1,638 @@
+export type OscType = 'square' | 'sawtooth' | 'triangle' | 'sine';
+
+export interface SongPattern {
+  readonly id: number; // 1..6
+  readonly title: string;
+  readonly bpm: number;
+  readonly length: 64;
+  readonly bassWave: OscType;
+  readonly leadWave: OscType;
+  readonly arpWave: OscType;
+  readonly kick: readonly number[];
+  readonly snare: readonly number[];
+  readonly hat: readonly number[];
+  readonly bass: readonly (number | null)[];
+  readonly arp: readonly (number | null)[];
+  readonly lead: readonly (number | null)[];
+}
+
+export function midiToFreq(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+/**
+ * Repeats a 16-step pattern across 4 bars (64 steps) and optionally overrides
+ * the final 4 steps (fill) for dynamic phrasing.
+ */
+function repeatBar(bar: readonly number[], fillLast4?: readonly number[]): number[] {
+  const out = [...bar, ...bar, ...bar, ...bar];
+  if (fillLast4) {
+    for (let i = 0; i < 4; i += 1) {
+      out[60 + i] = fillLast4[i] ?? 0;
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds a 64-step bassline across 4 chord roots (16 steps each) using an octave/rhythm mask.
+ * Mask values: 0 = rest, 1 = root, 2 = root + 12 (octave), 3 = root + 7 (fifth).
+ */
+function buildBass(
+  roots: readonly [number, number, number, number],
+  mask16: readonly number[],
+): (number | null)[] {
+  const out: (number | null)[] = [];
+  for (let bar = 0; bar < 4; bar += 1) {
+    const root = roots[bar] ?? roots[0];
+    for (let step = 0; step < 16; step += 1) {
+      const m = mask16[step] ?? 0;
+      if (m === 0) {
+        out.push(null);
+      } else if (m === 1) {
+        out.push(root);
+      } else if (m === 2) {
+        out.push(root + 12);
+      } else {
+        out.push(root + 7);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds a 64-step chiptune arpeggio cycling through chord intervals for 4 bars.
+ */
+function buildArp(
+  chords: readonly [
+    readonly [number, number, number],
+    readonly [number, number, number],
+    readonly [number, number, number],
+    readonly [number, number, number],
+  ],
+  pattern16: readonly number[],
+): (number | null)[] {
+  const out: (number | null)[] = [];
+  for (let bar = 0; bar < 4; bar += 1) {
+    const chord = chords[bar] ?? chords[0];
+    for (let step = 0; step < 16; step += 1) {
+      const idx = pattern16[step] ?? -1;
+      if (idx < 0) {
+        out.push(null);
+      } else {
+        const octaveShift = Math.floor(idx / 3) * 12;
+        const note = chord[idx % 3] ?? chord[0];
+        out.push(note + octaveShift);
+      }
+    }
+  }
+  return out;
+}
+
+export const SONGS: readonly SongPattern[] = [
+  // 1. Vector Ignition (138 BPM, A Minor: Am - F - C - G)
+  {
+    id: 1,
+    title: '01 // Vector Ignition',
+    bpm: 138,
+    length: 64,
+    bassWave: 'sawtooth',
+    leadWave: 'square',
+    arpWave: 'triangle',
+    kick: repeatBar([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], [1, 0, 1, 0]),
+    snare: repeatBar([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], [1, 0, 1, 1]),
+    hat: repeatBar([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0]),
+    bass: buildBass([45, 41, 48, 43], [1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 1, 2, 0, 3, 0]),
+    arp: buildArp(
+      [
+        [57, 60, 64],
+        [53, 57, 60],
+        [60, 64, 67],
+        [55, 59, 62],
+      ],
+      [0, 1, 2, 3, 2, 1, 0, 2, 0, 1, 2, 3, 4, 3, 2, 1],
+    ),
+    lead: [
+      69,
+      null,
+      72,
+      null,
+      76,
+      null,
+      null,
+      74,
+      72,
+      null,
+      69,
+      null,
+      67,
+      null,
+      69,
+      null,
+      65,
+      null,
+      69,
+      null,
+      72,
+      null,
+      null,
+      71,
+      69,
+      null,
+      65,
+      null,
+      64,
+      null,
+      null,
+      null,
+      72,
+      null,
+      76,
+      null,
+      79,
+      null,
+      null,
+      76,
+      74,
+      null,
+      72,
+      null,
+      71,
+      null,
+      72,
+      null,
+      74,
+      null,
+      76,
+      null,
+      79,
+      null,
+      81,
+      null,
+      79,
+      null,
+      76,
+      null,
+      74,
+      null,
+      71,
+      null,
+    ],
+  },
+
+  // 2. Neon Drift (146 BPM, F# Minor: F#m - D - E - C#m)
+  {
+    id: 2,
+    title: '02 // Neon Drift',
+    bpm: 146,
+    length: 64,
+    bassWave: 'square',
+    leadWave: 'square',
+    arpWave: 'square',
+    kick: repeatBar([1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0], [1, 0, 1, 1]),
+    snare: repeatBar([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], [1, 1, 1, 0]),
+    hat: repeatBar([1, 1, 2, 0, 1, 0, 1, 1, 1, 1, 2, 0, 1, 1, 2, 1]),
+    bass: buildBass([42, 38, 40, 37], [1, 1, 2, 0, 1, 2, 1, 0, 1, 1, 2, 0, 3, 2, 1, 2]),
+    arp: buildArp(
+      [
+        [54, 57, 61],
+        [50, 54, 57],
+        [52, 56, 59],
+        [49, 52, 56],
+      ],
+      [0, -1, 1, 2, 0, -1, 3, 2, 1, 2, 3, -1, 4, 3, 2, 1],
+    ),
+    lead: [
+      78,
+      null,
+      76,
+      78,
+      null,
+      81,
+      null,
+      78,
+      76,
+      null,
+      73,
+      null,
+      76,
+      null,
+      null,
+      null,
+      74,
+      null,
+      73,
+      74,
+      null,
+      78,
+      null,
+      74,
+      73,
+      null,
+      69,
+      null,
+      71,
+      null,
+      null,
+      null,
+      76,
+      null,
+      74,
+      76,
+      null,
+      79,
+      null,
+      76,
+      74,
+      null,
+      71,
+      null,
+      73,
+      null,
+      74,
+      null,
+      73,
+      null,
+      76,
+      null,
+      78,
+      null,
+      80,
+      null,
+      81,
+      null,
+      80,
+      null,
+      78,
+      null,
+      73,
+      null,
+    ],
+  },
+
+  // 3. Hyper Grid (154 BPM, D Minor: Dm - Bb - Gm - A)
+  {
+    id: 3,
+    title: '03 // Hyper Grid',
+    bpm: 154,
+    length: 64,
+    bassWave: 'sawtooth',
+    leadWave: 'sawtooth',
+    arpWave: 'square',
+    kick: repeatBar([1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0], [1, 1, 1, 0]),
+    snare: repeatBar([0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 1, 1]),
+    hat: repeatBar([1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 2]),
+    bass: buildBass([38, 46, 43, 45], [1, 2, 1, 2, 1, 2, 3, 2, 1, 2, 1, 2, 1, 3, 2, 1]),
+    arp: buildArp(
+      [
+        [62, 65, 69],
+        [58, 62, 65],
+        [55, 58, 62],
+        [57, 61, 64],
+      ],
+      [0, 1, 2, 3, 4, 3, 2, 1, 0, 2, 1, 3, 2, 4, 3, 2],
+    ),
+    lead: [
+      74,
+      null,
+      74,
+      77,
+      null,
+      76,
+      74,
+      null,
+      77,
+      null,
+      79,
+      null,
+      81,
+      null,
+      79,
+      77,
+      70,
+      null,
+      74,
+      null,
+      77,
+      null,
+      76,
+      74,
+      72,
+      null,
+      70,
+      null,
+      69,
+      null,
+      null,
+      null,
+      67,
+      null,
+      70,
+      null,
+      74,
+      null,
+      72,
+      70,
+      69,
+      null,
+      67,
+      null,
+      69,
+      null,
+      70,
+      null,
+      73,
+      null,
+      76,
+      null,
+      79,
+      null,
+      81,
+      null,
+      85,
+      null,
+      81,
+      null,
+      79,
+      null,
+      76,
+      null,
+    ],
+  },
+
+  // 4. Prism Overdrive (162 BPM, C Minor: Cm - Ab - Bb - G)
+  {
+    id: 4,
+    title: '04 // Prism Overdrive',
+    bpm: 162,
+    length: 64,
+    bassWave: 'square',
+    leadWave: 'square',
+    arpWave: 'triangle',
+    kick: repeatBar([1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0], [1, 1, 1, 1]),
+    snare: repeatBar([0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1], [1, 1, 0, 1]),
+    hat: repeatBar([2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1]),
+    bass: buildBass([36, 44, 46, 43], [1, 2, 1, 1, 2, 0, 1, 2, 1, 2, 3, 2, 1, 2, 3, 4]),
+    arp: buildArp(
+      [
+        [60, 63, 67],
+        [56, 60, 63],
+        [58, 62, 65],
+        [55, 59, 62],
+      ],
+      [0, 2, 1, 3, 2, 4, 3, 5, 4, 2, 3, 1, 2, 0, 1, 2],
+    ),
+    lead: [
+      72,
+      75,
+      79,
+      null,
+      84,
+      null,
+      82,
+      79,
+      75,
+      null,
+      79,
+      null,
+      77,
+      75,
+      74,
+      null,
+      72,
+      75,
+      80,
+      null,
+      84,
+      null,
+      80,
+      79,
+      75,
+      null,
+      72,
+      null,
+      75,
+      null,
+      null,
+      null,
+      74,
+      77,
+      82,
+      null,
+      86,
+      null,
+      84,
+      82,
+      79,
+      null,
+      77,
+      null,
+      74,
+      null,
+      77,
+      null,
+      79,
+      null,
+      83,
+      null,
+      86,
+      null,
+      84,
+      83,
+      79,
+      null,
+      77,
+      null,
+      74,
+      null,
+      71,
+      null,
+    ],
+  },
+
+  // 5. Crimson Velocity (170 BPM, E Minor: Em - C - D - B)
+  {
+    id: 5,
+    title: '05 // Crimson Velocity',
+    bpm: 170,
+    length: 64,
+    bassWave: 'sawtooth',
+    leadWave: 'square',
+    arpWave: 'square',
+    kick: repeatBar([1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0], [1, 1, 1, 1]),
+    snare: repeatBar([0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1], [0, 1, 1, 1]),
+    hat: repeatBar([1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 2, 1, 2]),
+    bass: buildBass([40, 36, 38, 35], [1, 1, 2, 1, 2, 1, 3, 2, 1, 1, 2, 1, 2, 3, 2, 3]),
+    arp: buildArp(
+      [
+        [64, 67, 71],
+        [60, 64, 67],
+        [62, 66, 69],
+        [59, 63, 66],
+      ],
+      [0, 3, 1, 4, 2, 5, 3, 4, 2, 3, 1, 2, 0, 3, 2, 1],
+    ),
+    lead: [
+      76,
+      null,
+      79,
+      83,
+      88,
+      null,
+      86,
+      83,
+      79,
+      83,
+      86,
+      null,
+      83,
+      79,
+      76,
+      null,
+      72,
+      null,
+      76,
+      79,
+      84,
+      null,
+      83,
+      79,
+      76,
+      null,
+      72,
+      null,
+      76,
+      null,
+      79,
+      null,
+      74,
+      null,
+      78,
+      81,
+      86,
+      null,
+      84,
+      81,
+      78,
+      81,
+      84,
+      null,
+      81,
+      78,
+      74,
+      null,
+      75,
+      null,
+      78,
+      83,
+      87,
+      null,
+      86,
+      83,
+      78,
+      null,
+      83,
+      null,
+      87,
+      null,
+      91,
+      null,
+    ],
+  },
+
+  // 6. Singularity X (178 BPM, G# Minor: G#m - E - F# - D#)
+  {
+    id: 6,
+    title: '06 // Singularity X',
+    bpm: 178,
+    length: 64,
+    bassWave: 'sawtooth',
+    leadWave: 'sawtooth',
+    arpWave: 'square',
+    kick: repeatBar([1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0], [1, 1, 1, 1]),
+    snare: repeatBar([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1], [1, 1, 1, 1]),
+    hat: repeatBar([2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 2, 1, 2]),
+    bass: buildBass([44, 40, 42, 39], [1, 2, 1, 2, 3, 2, 1, 2, 1, 2, 3, 2, 1, 2, 3, 4]),
+    arp: buildArp(
+      [
+        [56, 59, 63],
+        [52, 56, 59],
+        [54, 58, 61],
+        [51, 55, 58],
+      ],
+      [0, 1, 2, 3, 4, 5, 4, 3, 2, 3, 4, 5, 3, 2, 1, 0],
+    ),
+    lead: [
+      80,
+      83,
+      87,
+      null,
+      92,
+      null,
+      91,
+      87,
+      83,
+      87,
+      91,
+      null,
+      87,
+      83,
+      80,
+      null,
+      76,
+      80,
+      83,
+      null,
+      88,
+      null,
+      87,
+      83,
+      80,
+      null,
+      76,
+      null,
+      80,
+      83,
+      88,
+      null,
+      78,
+      82,
+      85,
+      null,
+      90,
+      null,
+      89,
+      85,
+      82,
+      null,
+      78,
+      null,
+      82,
+      85,
+      90,
+      null,
+      87,
+      85,
+      83,
+      82,
+      79,
+      82,
+      87,
+      91,
+      94,
+      null,
+      91,
+      null,
+      87,
+      null,
+      82,
+      null,
+    ],
+  },
+] as const;
+
+export function getSongById(songId: number): SongPattern {
+  const found = SONGS.find((s) => s.id === songId);
+  return found ?? (SONGS[0] as SongPattern);
+}

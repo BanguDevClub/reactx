@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ReactX — High-Velocity 3D Minimalist Reaction Game</title>
+
+    <!-- SEO Meta Tags -->
+    <meta
+      name="description"
+      content="ReactX is a high-velocity 3D minimalist reaction game with infinite lanes, 6 progressive levels, 3 difficulties, and audio-reactive 8-bit electro tracks powered by Web Audio API and Three.js."
+    />
+    <meta
+      name="keywords"
+      content="ReactX, reaction game, 3D minimalist game, Three.js, Web Audio API, 8-bit electro, chiptune, infinite lanes, browser arcade game, BanguDevClub"
+    />
+    <meta name="author" content="BanguDevClub" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#03121c" />
+    <link rel="canonical" href="https://github.com/BanguDevClub/reactx" />
+
+    <!-- Open Graph / Social Meta Tags -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ReactX" />
+    <meta property="og:title" content="ReactX — High-Velocity 3D Minimalist Reaction Game" />
+    <meta
+      property="og:description"
+      content="Pilot a geometric interceptor across infinite lanes, dodge dynamic barriers at rising velocities, and ride 6 procedural 8-bit electro tracks."
+    />
+    <meta property="og:url" content="https://github.com/BanguDevClub/reactx" />
+
+    <!-- Twitter Card Meta Tags -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ReactX — High-Velocity 3D Minimalist Reaction Game" />
+    <meta
+      name="twitter:description"
+      content="High-velocity 3D minimalist reaction game with infinite lanes, speed boosts every 30s, and procedural 8-bit electro music."
+    />
+
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- WebGL 3D Canvas Container -->
+      <div id="canvas-root" aria-hidden="true"></div>
+
+      <!-- Audio-reactive screen edge pulse layer -->
+      <div id="audio-aura" aria-hidden="true"></div>
+
+      <!-- Start Screen -->
+      <main id="start-screen" class="overlay overlay--visible" aria-label="Start Screen">
+        <header class="top-bar">
+          <div class="brand-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>HIGH-VELOCITY 3D REACTION ENGINE</span>
+          </div>
+          <a
+            id="github-link"
+            class="github-link"
+            href="https://github.com/BanguDevClub/reactx"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="ReactX GitHub Repository"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 0.3C5.37 0.3 0 5.67 0 12.3c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22 0 1.6-.01 2.9-.01 3.29 0 .32.22.7.82.58C20.56 22.1 24 17.6 24 12.3 24 5.67 18.63 0.3 12 0.3Z"
+              />
+            </svg>
+            <span>BanguDevClub/reactx</span>
+          </a>
+        </header>
+
+        <section class="start-panel">
+          <p class="section-eyebrow">SELECT LEVEL IN WORDMARK</p>
+
+          <!-- Interactive ReactX Wordmark Level Selector -->
+          <div
+            id="wordmark-selector"
+            class="wordmark"
+            role="radiogroup"
+            aria-label="Level Select"
+          ></div>
+
+          <div id="selected-level-meta" class="level-meta">
+            <span id="level-badge" class="level-badge">LVL 01</span>
+            <strong id="level-name">Vector Ignition</strong>
+            <span class="meta-sep">·</span>
+            <span id="level-stats">48 u/s · 138 BPM</span>
+          </div>
+
+          <!-- Audio-reactive mini spectrum strip -->
+          <div id="start-spectrum" class="spectrum-strip" aria-hidden="true"></div>
+
+          <!-- Difficulty Selector -->
+          <div class="control-block">
+            <span class="control-label">DIFFICULTY</span>
+            <div
+              id="difficulty-group"
+              class="difficulty-group"
+              role="radiogroup"
+              aria-label="Difficulty"
+            ></div>
+            <p id="difficulty-desc" class="difficulty-desc">Standard velocity · 1 minute to beat</p>
+          </div>
+
+          <!-- Volume Sliders -->
+          <div class="volume-grid">
+            <label class="slider-control" for="start-track-vol">
+              <div class="slider-header">
+                <span>TRACK VOLUME</span>
+                <span id="start-track-vol-val" class="slider-val">72%</span>
+              </div>
+              <input id="start-track-vol" type="range" min="0" max="100" value="72" />
+            </label>
+
+            <label class="slider-control" for="start-sfx-vol">
+              <div class="slider-header">
+                <span>SFX VOLUME</span>
+                <span id="start-sfx-vol-val" class="slider-val">80%</span>
+              </div>
+              <input id="start-sfx-vol" type="range" min="0" max="100" value="80" />
+            </label>
+          </div>
+
+          <div class="start-actions">
+            <button id="play-btn" class="btn btn--primary" type="button">
+              <span>LAUNCH RUN</span>
+              <kbd>ENTER</kbd>
+            </button>
+          </div>
+
+          <footer class="controls-hint">
+            <span><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> Steer Infinite Lanes</span>
+            <span class="meta-sep">·</span>
+            <span><kbd>ESC</kbd> Pause</span>
+            <span class="meta-sep">·</span>
+            <span>Speed Boost every 30s</span>
+          </footer>
+        </section>
+      </main>
+
+      <!-- Active Gameplay HUD -->
+      <div id="hud" class="hud" aria-hidden="true">
+        <div class="hud-top">
+          <div class="hud-card hud-card--left">
+            <div class="hud-level-chip">
+              <span id="hud-letter" class="hud-letter">R</span>
+              <div>
+                <div id="hud-level-name" class="hud-title">Vector Ignition</div>
+                <div id="hud-diff-label" class="hud-sub">NORMAL · 138 BPM</div>
+              </div>
+            </div>
+            <div id="hud-spectrum" class="hud-eq" aria-hidden="true"></div>
+          </div>
+
+          <div class="hud-progress-wrap">
+            <div class="hud-time-row">
+              <span id="hud-elapsed">0.0s</span>
+              <span id="hud-target">/ 60.0s</span>
+            </div>
+            <div class="progress-track">
+              <div id="hud-progress-fill" class="progress-fill"></div>
+              <div id="hud-boost-markers" class="progress-markers"></div>
+            </div>
+          </div>
+
+          <div class="hud-card hud-card--right">
+            <div class="hud-metrics">
+              <div>
+                <span class="metric-label">VELOCITY</span>
+                <strong id="hud-velocity" class="metric-val">48 u/s</strong>
+              </div>
+              <div>
+                <span class="metric-label">BOOST</span>
+                <strong id="hud-boost" class="metric-val">x1.00</strong>
+              </div>
+              <div>
+                <span class="metric-label">LANE</span>
+                <strong id="hud-lane" class="metric-val">0</strong>
+              </div>
+            </div>
+            <button
+              id="hud-pause-btn"
+              class="btn-icon"
+              type="button"
+              title="Pause (ESC)"
+              aria-label="Pause Game"
+            >
+              <span>II</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="boost-banner" class="boost-banner" aria-live="polite">
+          <span>SPEED BOOST</span>
+          <strong id="boost-banner-sub">VELOCITY SURGE</strong>
+        </div>
+
+        <!-- Touch/pointer steer pads for touch devices -->
+        <button
+          id="touch-left"
+          class="touch-zone touch-zone--left"
+          type="button"
+          aria-label="Move Left"
+        ></button>
+        <button
+          id="touch-right"
+          class="touch-zone touch-zone--right"
+          type="button"
+          aria-label="Move Right"
+        ></button>
+      </div>
+
+      <!-- Pause Menu -->
+      <section
+        id="pause-menu"
+        class="overlay modal-backdrop"
+        aria-label="Pause Menu"
+        aria-hidden="true"
+      >
+        <div class="modal-card">
+          <p class="section-eyebrow">SYSTEM SUSPENDED</p>
+          <h2 class="modal-title">PAUSED</h2>
+          <p id="pause-subtitle" class="modal-subtitle">Level R · Normal · 0.0s</p>
+
+          <div class="volume-grid volume-grid--stacked">
+            <label class="slider-control" for="pause-track-vol">
+              <div class="slider-header">
+                <span>TRACK VOLUME</span>
+                <span id="pause-track-vol-val" class="slider-val">72%</span>
+              </div>
+              <input id="pause-track-vol" type="range" min="0" max="100" value="72" />
+            </label>
+
+            <label class="slider-control" for="pause-sfx-vol">
+              <div class="slider-header">
+                <span>SFX VOLUME</span>
+                <span id="pause-sfx-vol-val" class="slider-val">80%</span>
+              </div>
+              <input id="pause-sfx-vol" type="range" min="0" max="100" value="80" />
+            </label>
+          </div>
+
+          <div class="modal-actions">
+            <button id="resume-btn" class="btn btn--primary" type="button">
+              <span>RESUME</span>
+              <kbd>ESC</kbd>
+            </button>
+            <button id="pause-restart-btn" class="btn btn--secondary" type="button">
+              <span>RESTART RUN</span>
+              <kbd>R</kbd>
+            </button>
+            <button id="pause-home-btn" class="btn btn--ghost" type="button">
+              <span>START SCREEN</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- End Run Overlay (Crash / Victory) -->
+      <section
+        id="end-overlay"
+        class="overlay modal-backdrop"
+        aria-label="Run Summary"
+        aria-hidden="true"
+      >
+        <div class="modal-card">
+          <p id="end-eyebrow" class="section-eyebrow">IMPACT DETECTED</p>
+          <h2 id="end-title" class="modal-title">CRASHED</h2>
+          <p id="end-subtitle" class="modal-subtitle">Survived 12.4s of 60.0s</p>
+          <div id="end-unlock-banner" class="unlock-banner" hidden></div>
+
+          <div class="summary-stats">
+            <div class="stat-box">
+              <span class="metric-label">TIME</span>
+              <strong id="end-time" class="stat-value">0.0s</strong>
+            </div>
+            <div class="stat-box">
+              <span class="metric-label">PEAK SPEED</span>
+              <strong id="end-speed" class="stat-value">48 u/s</strong>
+            </div>
+            <div class="stat-box">
+              <span class="metric-label">DISTANCE</span>
+              <strong id="end-distance" class="stat-value">0m</strong>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="end-primary-btn" class="btn btn--primary" type="button">
+              <span id="end-primary-label">RETRY</span>
+              <kbd>ENTER</kbd>
+            </button>
+            <button id="end-secondary-btn" class="btn btn--secondary" type="button" hidden>
+              <span>PLAY AGAIN</span>
+            </button>
+            <button id="end-home-btn" class="btn btn--ghost" type="button">
+              <span>START SCREEN</span>
+              <kbd>ESC</kbd>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

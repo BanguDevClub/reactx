@@ -1,0 +1,63 @@
+{
+  "name": "reactx",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ReactX — High-velocity 3D minimalist audio-reactive reaction game powered by Three.js and Web Audio API.",
+  "type": "module",
+  "keywords": [
+    "reactx",
+    "game",
+    "reaction-game",
+    "threejs",
+    "web-audio-api",
+    "8-bit",
+    "chiptune",
+    "minimalist",
+    "3d",
+    "typescript"
+  ],
+  "homepage": "https://github.com/BanguDevClub/reactx",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BanguDevClub/reactx.git"
+  },
+  "bugs": {
+    "url": "https://github.com/BanguDevClub/reactx/issues"
+  },
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "validate": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build",
+    "check": "npm run validate",
+    "clean": "node -e \"import('node:fs').then(fs => ['dist', 'coverage', '.vite', 'node_modules/.vite'].forEach(p => fs.rmSync(p, { recursive: true, force: true })))\"",
+    "clean:all": "node -e \"import('node:fs').then(fs => ['dist', 'coverage', '.vite', 'node_modules'].forEach(p => fs.rmSync(p, { recursive: true, force: true })))\"",
+    "reinstall": "npm run clean:all && npm install"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.24.0",
+    "@types/node": "^22.14.0",
+    "@types/three": "^0.175.0",
+    "@vitest/coverage-v8": "^3.1.1",
+    "eslint": "^9.24.0",
+    "eslint-config-prettier": "^10.1.2",
+    "globals": "^17.15.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.29.1",
+    "vite": "^6.2.5",
+    "vitest": "^3.1.1"
+  }
+}
