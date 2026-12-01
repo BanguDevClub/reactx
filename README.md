@@ -14,7 +14,7 @@ Repository: **[https://github.com/BanguDevClub/reactx](https://github.com/BanguD
 ## Features
 
 - **Minimalist 3D Dynamic Graphics** — Built with Three.js, custom GLSL infinite-lane shaders, instanced glowing monolith barriers, dynamic FOV shifts, crash shard physics, and post-processing bloom.
-- **Audio-Reactive Everything** — Real-time FFT spectrum analysis via Web Audio `AnalyserNode` drives horizon monolith equalizers, concentric geometric portal rings, grid pulses, ship thruster glow, and screen aura across both menus and gameplay.
+- **Audio-Reactive Velocity & Visuals** — Real-time FFT spectrum analysis via Web Audio `AnalyserNode` drives horizon monolith equalizers, concentric geometric portal rings, lane lines, barriers, and screen aura, while ship velocity dynamically breathes from **`0.5×`** (silence / sparse passages) up to **`1.5×`** (dense loud drops & choruses).
 - **Infinite Lanes (Anti-Cheese Architecture)** — Lanes extend infinitely left and right (`-∞` to `+∞`), while procedural barrier waves always populate at least **110 lanes on both sides** of the player (`>= 100` lanes) with guaranteed navigable corridors.
 - **6 Wordmark Levels (`R` · `e` · `a` · `c` · `t` · `X`)** — Select unlocked levels directly from the interactive **`ReactX`** wordmark on the Start Screen. Locked levels appear grayed out until you clear the preceding stage.
 - **3 Difficulties & 30s Speed Boosts**:
@@ -23,7 +23,8 @@ Repository: **[https://github.com/BanguDevClub/reactx](https://github.com/BanguD
   - **Hard** — Faster initial velocity (`1.25×`), **2 minutes (120s)** to beat.
   - **Overdrive Speed Boosts** trigger every **30 seconds** (`30s`, `60s`, `90s`), raising ship velocity, spawn pacing, and music tempo.
 - **100% Procedural Web Audio 8-Bit Electro Engine** — Zero external audio assets required:
-  - **6 bespoke 64-step 8-bit electro tracks** (`138 BPM` → `178 BPM`) tailored to each level.
+  - **6 full-length (`> 75s`) 8-bit electro tracks** (`138 BPM` → `178 BPM`) arranged with `intro`, `verse`, `buildup`, dramatic `silence` breaks, `drop`, `chorus`, `bridge`, and `outro` sections across three distinct musical themes: **Happy** (`R`, `e`), **Industrial** (`a`, `c`), and **Dark Boss Battle** (`t`, `X`).
+  - **Synthesized bass effects** (`punch` sub-layer, resonant `acid` overdrive, BPM-synced `wobble` LFO, portamento `glide`, `subDrop`, and dual-detuned `reese`) plus slapback stereo echo and filter sweeps.
   - **Synthesized 8-bit SFX** for lane shifts, 30s speed boosts, crashes, UI feedback, and level victories.
 - **Live Volume Controls & Pause Menu** — Adjust **Track Volume** and **SFX Volume** on the Start Screen or mid-run in the `ESC` Pause Menu (with muffled pause audio filtering and persistent `localStorage` settings).
 
@@ -43,14 +44,14 @@ Repository: **[https://github.com/BanguDevClub/reactx](https://github.com/BanguD
 
 ## Levels (`ReactX`)
 
-| Letter | Level            | Track Tempo | Base Velocity | Spawn Interval | Accent Theme      |
-| :----: | :--------------- | :---------: | :-----------: | :------------: | :---------------- |
-| **R**  | Vector Ignition  |  `138 BPM`  |   `48 u/s`    |    `0.78s`     | Electric Cyan     |
-| **e**  | Neon Drift       |  `146 BPM`  |   `57 u/s`    |    `0.68s`     | Hyper Emerald     |
-| **a**  | Hyper Grid       |  `154 BPM`  |   `67 u/s`    |    `0.59s`     | Solar Amber       |
-| **c**  | Prism Overdrive  |  `162 BPM`  |   `78 u/s`    |    `0.51s`     | Neon Magenta      |
-| **t**  | Crimson Velocity |  `170 BPM`  |   `90 u/s`    |    `0.44s`     | Crimson Pulse     |
-| **X**  | Singularity X    |  `178 BPM`  |   `104 u/s`   |    `0.38s`     | Ultraviolet Prism |
+| Letter | Level            | Mood             | Track Tempo | Base Velocity | Spawn Interval | Accent Theme      |
+| :----: | :--------------- | :--------------- | :---------: | :-----------: | :------------: | :---------------- |
+| **R**  | Vector Ignition  | Happy            |  `138 BPM`  |   `48 u/s`    |    `0.78s`     | Electric Cyan     |
+| **e**  | Neon Drift       | Happy            |  `146 BPM`  |   `57 u/s`    |    `0.68s`     | Hyper Emerald     |
+| **a**  | Hyper Grid       | Industrial       |  `154 BPM`  |   `67 u/s`    |    `0.59s`     | Solar Amber       |
+| **c**  | Prism Overdrive  | Industrial       |  `162 BPM`  |   `78 u/s`    |    `0.51s`     | Neon Magenta      |
+| **t**  | Crimson Velocity | Dark Boss Battle |  `170 BPM`  |   `90 u/s`    |    `0.44s`     | Crimson Pulse     |
+| **X**  | Singularity X    | Dark Boss Battle |  `178 BPM`  |   `104 u/s`   |    `0.38s`     | Ultraviolet Prism |
 
 ---
 

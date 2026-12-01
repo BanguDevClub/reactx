@@ -43,6 +43,8 @@ export class GameSimulation {
   shipVelocityX = 0;
   shipBankAngle = 0;
 
+  baseRunVelocity: number;
+  musicVelocityMultiplier = 1.0;
   currentVelocity: number;
   currentSpawnInterval: number;
   currentDensity: number;
@@ -65,7 +67,8 @@ export class GameSimulation {
     this.difficulty = getDifficultyById(difficultyId);
     this.runSeed = runSeed || 1337;
 
-    this.currentVelocity = this.level.baseVelocity * this.difficulty.velocityMultiplier;
+    this.baseRunVelocity = this.level.baseVelocity * this.difficulty.velocityMultiplier;
+    this.currentVelocity = this.baseRunVelocity * this.musicVelocityMultiplier;
     this.currentSpawnInterval = this.level.baseSpawnInterval / this.difficulty.spawnRateMultiplier;
     this.currentDensity = Math.max(
       0.18,
@@ -116,7 +119,7 @@ export class GameSimulation {
     }
   }
 
-  step(dtRaw: number, input: SimulationInputState): SimulationStepEvents {
+  step(dtRaw: number, input: SimulationInputState, musicIntensity = 0.5): SimulationStepEvents {
     const events: SimulationStepEvents = {
       laneChanged: false,
       laneDirection: 0,
@@ -175,13 +178,18 @@ export class GameSimulation {
     const desiredBank = Math.max(-0.58, Math.min(0.58, -this.shipVelocityX * 0.022));
     this.shipBankAngle += (desiredBank - this.shipBankAngle) * (1 - Math.exp(-18 * dt));
 
-    // 3. Advance run clock & check 30s speed boosts BEFORE victory clamp
+    // 3. Advance run clock, music-driven velocity (0.5x..1.5x), & 30s speed boosts
+    const clampedIntensity = Math.max(0, Math.min(1, musicIntensity));
+    const targetMusicMult = 0.5 + clampedIntensity * 1.0;
+    this.musicVelocityMultiplier +=
+      (targetMusicMult - this.musicVelocityMultiplier) * (1 - Math.exp(-5.0 * dt));
+
     const nextElapsed = this.elapsedSeconds + dt;
     const nextBoostTier = Math.floor(nextElapsed / SPEED_BOOST_INTERVAL_SECONDS);
     if (nextElapsed < this.difficulty.durationSeconds && nextBoostTier > this.boostTier) {
       const steps = nextBoostTier - this.boostTier;
       for (let i = 0; i < steps; i += 1) {
-        this.currentVelocity *= this.difficulty.boostVelocityMultiplier;
+        this.baseRunVelocity *= this.difficulty.boostVelocityMultiplier;
         this.currentSpawnInterval /= this.difficulty.boostSpawnMultiplier;
       }
       this.boostTier = nextBoostTier;
@@ -189,6 +197,8 @@ export class GameSimulation {
       events.speedBoostTriggered = true;
       events.newBoostTier = this.boostTier;
     }
+
+    this.currentVelocity = this.baseRunVelocity * this.musicVelocityMultiplier;
 
     if (this.boostFlashTimer > 0) {
       this.boostFlashTimer = Math.max(0, this.boostFlashTimer - dt);

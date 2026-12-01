@@ -384,7 +384,7 @@ export class ReactXApp {
       document.documentElement.style.setProperty('--audio-energy', metrics.energy.toFixed(3));
 
       if (this.screen === 'playing' && this.sim) {
-        const events = this.sim.step(dt, this.inputState);
+        const events = this.sim.step(dt, this.inputState, metrics.musicIntensity);
 
         if (events.laneChanged && events.laneDirection !== 0) {
           this.audio.playLaneChange(events.laneDirection);

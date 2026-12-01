@@ -97,4 +97,34 @@ describe('GameSimulation', () => {
     expect(sim.status).toBe('crashed');
     expect(sim.elapsedSeconds).toBeLessThan(12);
   });
+
+  it('scales velocity smoothly from 0.5x during silence/few notes up to 1.5x during intense passages', () => {
+    const simSilence = new GameSimulation(1, 'normal', 777);
+    for (let i = 0; i < 60; i += 1) {
+      simSilence.step(0.02, { leftHeld: false, rightHeld: false }, 0);
+      if (simSilence.waves[0]) {
+        simSilence.waves[0].z = -200; // keep barriers away to isolate velocity measurement
+      }
+    }
+    expect(simSilence.musicVelocityMultiplier).toBeGreaterThanOrEqual(0.5);
+    expect(simSilence.musicVelocityMultiplier).toBeLessThan(0.53);
+    expect(simSilence.currentVelocity).toBeCloseTo(
+      simSilence.baseRunVelocity * simSilence.musicVelocityMultiplier,
+      4,
+    );
+
+    const simDrop = new GameSimulation(1, 'normal', 777);
+    for (let i = 0; i < 60; i += 1) {
+      simDrop.step(0.02, { leftHeld: false, rightHeld: false }, 1);
+      if (simDrop.waves[0]) {
+        simDrop.waves[0].z = -200;
+      }
+    }
+    expect(simDrop.musicVelocityMultiplier).toBeLessThanOrEqual(1.5);
+    expect(simDrop.musicVelocityMultiplier).toBeGreaterThan(1.47);
+    expect(simDrop.currentVelocity).toBeCloseTo(
+      simDrop.baseRunVelocity * simDrop.musicVelocityMultiplier,
+      4,
+    );
+  });
 });

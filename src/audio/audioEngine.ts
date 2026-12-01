@@ -7,7 +7,15 @@ import {
   playUiSelectSfx,
   playVictorySfx,
 } from './sfx.ts';
-import { getSongById, midiToFreq, type OscType, type SongPattern } from './songs.ts';
+import {
+  type BassFxMode,
+  computeSongStepActivity,
+  getSongById,
+  midiToFreq,
+  type OscType,
+  type SongMood,
+  type SongPattern,
+} from './songs.ts';
 
 export interface AudioVisualMetrics {
   readonly bass: number; // 0..1
@@ -15,6 +23,7 @@ export interface AudioVisualMetrics {
   readonly treble: number; // 0..1
   readonly energy: number; // 0..1
   readonly beatPulse: number; // 0..1 sharp transient on kicks/snares
+  readonly musicIntensity: number; // 0..1 (drives 0.5x..1.5x gameplay velocity)
   readonly spectrum: readonly number[]; // 32 normalized bins 0..1
   readonly isAudioRunning: boolean;
 }
@@ -23,13 +32,26 @@ const SPECTRUM_BINS = 32;
 const SCHEDULE_AHEAD_SECONDS = 0.12;
 const LOOKAHEAD_INTERVAL_MS = 25;
 
+function createDriveCurve(drive: number): Float32Array<ArrayBuffer> {
+  const samples = 256;
+  const curve = new Float32Array(new ArrayBuffer(samples * 4));
+  for (let i = 0; i < samples; i += 1) {
+    const x = (i * 2) / (samples - 1) - 1;
+    curve[i] = ((1 + drive) * x) / (1 + drive * Math.abs(x));
+  }
+  return curve;
+}
+
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private trackGain: GainNode | null = null;
+  private echoSend: GainNode | null = null;
   private trackFilter: BiquadFilterNode | null = null;
   private sfxGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private driveCurve: Float32Array<ArrayBuffer> | null = null;
+  private lastBassFreq: number | null = null;
 
   private frequencyData = new Uint8Array(128);
   private spectrumBins = new Array<number>(SPECTRUM_BINS).fill(0);
@@ -49,6 +71,7 @@ export class AudioEngine {
   private smoothBass = 0;
   private smoothMid = 0;
   private smoothTreble = 0;
+  private smoothIntensity = 0.5;
   private lastMetricTimeMs = 0;
 
   setVolumes(trackVolume: number, sfxVolume: number): void {
@@ -94,6 +117,7 @@ export class AudioEngine {
     this.ensureContext();
     this.isPlayingTrack = true;
     this.currentStep = 0;
+    this.lastBassFreq = null;
     if (this.ctx) {
       this.nextNoteTime = this.ctx.currentTime + 0.03;
       this.startSchedulerLoop();
@@ -230,12 +254,25 @@ export class AudioEngine {
     );
     const beatPulse = Math.max(this.syntheticBeatPulse, Math.min(1, this.smoothBass * 1.15));
 
+    const noteActivity = this.isPlayingTrack
+      ? computeSongStepActivity(this.activeSong, this.currentStep, 8)
+      : 0.5;
+    const volumeFactor = Math.min(1, this.trackVolume / 0.85);
+    const liveLoudness = running ? Math.min(1, energy * 1.25) : noteActivity * volumeFactor;
+    const densityDrive = noteActivity * (0.45 + 0.55 * volumeFactor);
+    const rawIntensity =
+      noteActivity <= 0.02 ? 0 : Math.min(1, densityDrive * 0.62 + liveLoudness * 0.38);
+
+    const intensityLerp = 1 - Math.exp(-5.5 * dt);
+    this.smoothIntensity += (rawIntensity - this.smoothIntensity) * intensityLerp;
+
     return {
       bass: this.smoothBass,
       mid: this.smoothMid,
       treble: this.smoothTreble,
       energy,
       beatPulse,
+      musicIntensity: this.smoothIntensity,
       spectrum: this.spectrumBins,
       isAudioRunning: running,
     };
@@ -290,6 +327,23 @@ export class AudioEngine {
 
     const sfxGain = ctx.createGain();
 
+    // Subtle slapback echo bus for leads, arps, and silence tail decays
+    const echoSend = ctx.createGain();
+    echoSend.gain.setValueAtTime(0.24, ctx.currentTime);
+    const echoDelay = ctx.createDelay(1.0);
+    echoDelay.delayTime.setValueAtTime(0.24, ctx.currentTime);
+    const echoFilter = ctx.createBiquadFilter();
+    echoFilter.type = 'lowpass';
+    echoFilter.frequency.setValueAtTime(2400, ctx.currentTime);
+    const echoFeedback = ctx.createGain();
+    echoFeedback.gain.setValueAtTime(0.28, ctx.currentTime);
+
+    echoSend.connect(echoDelay);
+    echoDelay.connect(echoFilter);
+    echoFilter.connect(trackGain);
+    echoFilter.connect(echoFeedback);
+    echoFeedback.connect(echoDelay);
+
     trackGain.connect(trackFilter);
     trackFilter.connect(analyser);
     analyser.connect(compressor);
@@ -298,10 +352,12 @@ export class AudioEngine {
 
     this.ctx = ctx;
     this.trackGain = trackGain;
+    this.echoSend = echoSend;
     this.trackFilter = trackFilter;
     this.sfxGain = sfxGain;
     this.analyser = analyser;
     this.noiseBuffer = createNoiseBuffer(ctx, 1);
+    this.driveCurve = createDriveCurve(5.5);
 
     this.applyGainLevels();
     this.applyPauseFilter();
@@ -360,16 +416,18 @@ export class AudioEngine {
       return;
     }
     const song = this.activeSong;
-    const stepDuration = 60 / (song.bpm * this.tempoScale) / 4;
+    const effectiveBpm = song.bpm * this.tempoScale;
+    const stepDuration = 60 / effectiveBpm / 4;
+    const filterOpen = song.filterOpen[step] ?? 1.0;
 
     if ((song.kick[step] ?? 0) > 0) {
-      this.triggerKick(time);
+      this.triggerKick(time, song.mood);
       if (this.trackVolume > 0.02) {
         this.syntheticBeatPulse = Math.max(this.syntheticBeatPulse, 0.75);
       }
     }
     if ((song.snare[step] ?? 0) > 0) {
-      this.triggerSnare(time);
+      this.triggerSnare(time, song.mood);
     }
     const hatType = song.hat[step] ?? 0;
     if (hatType > 0) {
@@ -378,29 +436,52 @@ export class AudioEngine {
 
     const bassMidi = song.bass[step] ?? null;
     if (bassMidi !== null) {
-      this.triggerBass(time, midiToFreq(bassMidi), stepDuration * 0.9, song.bassWave);
+      const fxMode = song.bassFx[step] ?? 'punch';
+      this.triggerBass(
+        time,
+        midiToFreq(bassMidi),
+        stepDuration * 0.92,
+        song.bassWave,
+        fxMode,
+        filterOpen,
+        effectiveBpm,
+      );
     }
 
     const arpMidi = song.arp[step] ?? null;
     if (arpMidi !== null) {
-      this.triggerArp(time, midiToFreq(arpMidi), stepDuration * 0.85, song.arpWave);
+      this.triggerArp(time, midiToFreq(arpMidi), stepDuration * 0.85, song.arpWave, filterOpen);
     }
 
     const leadMidi = song.lead[step] ?? null;
     if (leadMidi !== null) {
-      this.triggerLead(time, midiToFreq(leadMidi), stepDuration * 1.45, song.leadWave);
+      this.triggerLead(
+        time,
+        midiToFreq(leadMidi),
+        stepDuration * 1.45,
+        song.leadWave,
+        filterOpen,
+        song.mood,
+      );
+    }
+
+    const harmonyMidi = song.harmony[step] ?? null;
+    if (harmonyMidi !== null) {
+      this.triggerHarmony(time, midiToFreq(harmonyMidi), stepDuration * 1.35, filterOpen);
     }
   }
 
-  private triggerKick(time: number): void {
+  private triggerKick(time: number, mood: SongMood): void {
     if (!this.ctx || !this.trackGain) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(155, time);
-    osc.frequency.exponentialRampToValueAtTime(38, time + 0.095);
+    osc.type = mood === 'industrial' ? 'sine' : 'triangle';
+    const startHz = mood === 'boss' ? 185 : mood === 'industrial' ? 165 : 148;
+    const endHz = mood === 'boss' ? 32 : mood === 'industrial' ? 42 : 46;
+    osc.frequency.setValueAtTime(startHz, time);
+    osc.frequency.exponentialRampToValueAtTime(endHz, time + 0.095);
 
-    gain.gain.setValueAtTime(0.55, time);
+    gain.gain.setValueAtTime(mood === 'boss' ? 0.62 : 0.54, time);
     gain.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
 
     osc.connect(gain);
@@ -409,18 +490,21 @@ export class AudioEngine {
     osc.stop(time + 0.14);
   }
 
-  private triggerSnare(time: number): void {
+  private triggerSnare(time: number, mood: SongMood): void {
     if (!this.ctx || !this.trackGain || !this.noiseBuffer) return;
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(2200, time);
-    filter.Q.setValueAtTime(0.9, time);
+    filter.frequency.setValueAtTime(
+      mood === 'industrial' ? 2800 : mood === 'boss' ? 1900 : 2400,
+      time,
+    );
+    filter.Q.setValueAtTime(mood === 'industrial' ? 1.8 : 0.9, time);
 
     const noiseGain = this.ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.24, time);
+    noiseGain.gain.setValueAtTime(mood === 'boss' ? 0.27 : 0.23, time);
     noiseGain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
 
     noise.connect(filter);
@@ -431,10 +515,10 @@ export class AudioEngine {
 
     const body = this.ctx.createOscillator();
     const bodyGain = this.ctx.createGain();
-    body.type = 'triangle';
-    body.frequency.setValueAtTime(195, time);
-    body.frequency.exponentialRampToValueAtTime(95, time + 0.06);
-    bodyGain.gain.setValueAtTime(0.18, time);
+    body.type = mood === 'industrial' ? 'square' : 'triangle';
+    body.frequency.setValueAtTime(mood === 'industrial' ? 310 : 195, time);
+    body.frequency.exponentialRampToValueAtTime(mood === 'industrial' ? 135 : 95, time + 0.06);
+    bodyGain.gain.setValueAtTime(mood === 'industrial' ? 0.11 : 0.18, time);
     bodyGain.gain.exponentialRampToValueAtTime(0.001, time + 0.075);
     body.connect(bodyGain);
     bodyGain.connect(this.trackGain);
@@ -463,7 +547,133 @@ export class AudioEngine {
     noise.stop(time + dur + 0.01);
   }
 
-  private triggerBass(time: number, freq: number, dur: number, wave: OscType): void {
+  private triggerBass(
+    time: number,
+    freq: number,
+    dur: number,
+    wave: OscType,
+    fxMode: BassFxMode,
+    filterOpen: number,
+    bpm: number,
+  ): void {
+    if (!this.ctx || !this.trackGain) return;
+
+    const prevFreq = this.lastBassFreq ?? freq * 0.78;
+    this.lastBassFreq = freq;
+
+    if (fxMode === 'subDrop') {
+      // Deep 808/chip sub-bass pitch drop decaying dramatically into breaks/silence
+      const subOsc = this.ctx.createOscillator();
+      const subGain = this.ctx.createGain();
+      const dropDur = Math.max(0.42, dur * 3.4);
+      subOsc.type = 'triangle';
+      subOsc.frequency.setValueAtTime(freq * 1.9, time);
+      subOsc.frequency.exponentialRampToValueAtTime(Math.max(28, freq * 0.48), time + dropDur);
+
+      subGain.gain.setValueAtTime(0.001, time);
+      subGain.gain.linearRampToValueAtTime(0.38, time + 0.012);
+      subGain.gain.exponentialRampToValueAtTime(0.001, time + dropDur);
+
+      subOsc.connect(subGain);
+      subGain.connect(this.trackGain);
+      subOsc.start(time);
+      subOsc.stop(time + dropDur + 0.02);
+      return;
+    }
+
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = wave;
+    if (fxMode === 'glide') {
+      osc.frequency.setValueAtTime(Math.max(25, prevFreq), time);
+      osc.frequency.exponentialRampToValueAtTime(freq, time + Math.min(0.085, dur * 0.65));
+    } else {
+      osc.frequency.setValueAtTime(freq, time);
+    }
+
+    // Sub-octave sine reinforcement for full bottom end on drops & punches
+    let subOsc: OscillatorNode | null = null;
+    if (fxMode === 'punch' || fxMode === 'reese' || fxMode === 'wobble') {
+      subOsc = this.ctx.createOscillator();
+      const subGain = this.ctx.createGain();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(Math.max(28, freq * 0.5), time);
+      subGain.gain.setValueAtTime(0.16, time);
+      subGain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      subOsc.connect(subGain);
+      subGain.connect(this.trackGain);
+      subOsc.start(time);
+      subOsc.stop(time + dur + 0.015);
+    }
+
+    // Reese dual-detuned oscillator layer for wide drops & choruses
+    let detuneOsc: OscillatorNode | null = null;
+    if (fxMode === 'reese') {
+      detuneOsc = this.ctx.createOscillator();
+      detuneOsc.type = 'sawtooth';
+      detuneOsc.frequency.setValueAtTime(freq, time);
+      detuneOsc.detune.setValueAtTime(16, time);
+      osc.detune.setValueAtTime(-16, time);
+      detuneOsc.connect(filter);
+      detuneOsc.start(time);
+      detuneOsc.stop(time + dur + 0.015);
+    }
+
+    filter.type = 'lowpass';
+    const openScale = 0.35 + filterOpen * 0.65;
+
+    if (fxMode === 'acid') {
+      filter.Q.setValueAtTime(8.5, time);
+      filter.frequency.setValueAtTime(freq * (3.2 + 5.6 * filterOpen), time);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(95, freq * 1.18), time + dur);
+    } else if (fxMode === 'wobble') {
+      // BPM-synced 8th-note wobble LFO modulating the resonant filter
+      filter.Q.setValueAtTime(5.8, time);
+      const baseCut = Math.max(140, freq * (2.8 * openScale));
+      filter.frequency.setValueAtTime(baseCut, time);
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime((bpm / 60) * 2, time);
+      lfoGain.gain.setValueAtTime(baseCut * 0.72, time);
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+      lfo.start(time);
+      lfo.stop(time + dur + 0.015);
+    } else {
+      filter.Q.setValueAtTime(fxMode === 'reese' ? 4.2 : 3.2, time);
+      filter.frequency.setValueAtTime(freq * (2.2 + 3.4 * openScale), time);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(110, freq * 1.35), time + dur);
+    }
+
+    const peakGain = fxMode === 'reese' ? 0.2 : fxMode === 'acid' ? 0.22 : 0.24;
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(peakGain, time + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+    osc.connect(filter);
+    if ((fxMode === 'acid' || fxMode === 'reese') && this.driveCurve) {
+      const shaper = this.ctx.createWaveShaper();
+      shaper.curve = this.driveCurve;
+      filter.connect(shaper);
+      shaper.connect(gain);
+    } else {
+      filter.connect(gain);
+    }
+    gain.connect(this.trackGain);
+    osc.start(time);
+    osc.stop(time + dur + 0.015);
+  }
+
+  private triggerArp(
+    time: number,
+    freq: number,
+    dur: number,
+    wave: OscType,
+    filterOpen: number,
+  ): void {
     if (!this.ctx || !this.trackGain) return;
     const osc = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();
@@ -473,63 +683,88 @@ export class AudioEngine {
     osc.frequency.setValueAtTime(freq, time);
 
     filter.type = 'lowpass';
-    filter.Q.setValueAtTime(3.2, time);
-    filter.frequency.setValueAtTime(freq * 4.5, time);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(120, freq * 1.4), time + dur);
+    filter.frequency.setValueAtTime(650 + filterOpen * 8500, time);
 
     gain.gain.setValueAtTime(0.001, time);
-    gain.gain.linearRampToValueAtTime(0.24, time + 0.008);
+    gain.gain.linearRampToValueAtTime(0.1, time + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
 
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(this.trackGain);
+    if (this.echoSend) {
+      gain.connect(this.echoSend);
+    }
     osc.start(time);
     osc.stop(time + dur + 0.01);
   }
 
-  private triggerArp(time: number, freq: number, dur: number, wave: OscType): void {
-    if (!this.ctx || !this.trackGain) return;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = wave;
-    osc.frequency.setValueAtTime(freq, time);
-
-    gain.gain.setValueAtTime(0.001, time);
-    gain.gain.linearRampToValueAtTime(0.11, time + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
-
-    osc.connect(gain);
-    gain.connect(this.trackGain);
-    osc.start(time);
-    osc.stop(time + dur + 0.01);
-  }
-
-  private triggerLead(time: number, freq: number, dur: number, wave: OscType): void {
+  private triggerLead(
+    time: number,
+    freq: number,
+    dur: number,
+    wave: OscType,
+    filterOpen: number,
+    mood: SongMood,
+  ): void {
     if (!this.ctx || !this.trackGain) return;
     const oscA = this.ctx.createOscillator();
     const oscB = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
     oscA.type = wave;
     oscA.frequency.setValueAtTime(freq, time);
-    oscB.type = 'square';
+    oscB.type = mood === 'boss' ? 'sawtooth' : 'square';
     oscB.frequency.setValueAtTime(freq, time);
-    oscB.detune.setValueAtTime(9, time); // Crisp 8-bit dual-voice detune shimmer
+    oscB.detune.setValueAtTime(mood === 'boss' ? 14 : mood === 'industrial' ? 11 : 7, time);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(950 + filterOpen * 11000, time);
 
     gain.gain.setValueAtTime(0.001, time);
-    gain.gain.linearRampToValueAtTime(0.125, time + 0.01);
-    gain.gain.setValueAtTime(0.105, time + dur * 0.45);
+    gain.gain.linearRampToValueAtTime(0.12, time + 0.01);
+    gain.gain.setValueAtTime(0.098, time + dur * 0.45);
     gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
 
-    oscA.connect(gain);
-    oscB.connect(gain);
+    oscA.connect(filter);
+    oscB.connect(filter);
+    filter.connect(gain);
     gain.connect(this.trackGain);
+    if (this.echoSend) {
+      gain.connect(this.echoSend);
+    }
 
     oscA.start(time);
     oscB.start(time);
     oscA.stop(time + dur + 0.015);
     oscB.stop(time + dur + 0.015);
+  }
+
+  private triggerHarmony(time: number, freq: number, dur: number, filterOpen: number): void {
+    if (!this.ctx || !this.trackGain) return;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, time);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(800 + filterOpen * 7500, time);
+
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(0.065, time + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.trackGain);
+    if (this.echoSend) {
+      gain.connect(this.echoSend);
+    }
+
+    osc.start(time);
+    osc.stop(time + dur + 0.015);
   }
 }

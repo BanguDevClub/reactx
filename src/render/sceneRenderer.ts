@@ -254,7 +254,17 @@ export class SceneRenderer {
 
     // Dynamic FOV & camera banking/shake
     const targetFov = sim
-      ? 64 + Math.min(16, sim.boostTier * 4.5 + boostFlash * 6 + audioMetrics.beatPulse * 1.8)
+      ? Math.max(
+          56,
+          64 +
+            Math.min(
+              20,
+              sim.boostTier * 4.5 +
+                boostFlash * 6 +
+                (sim.musicVelocityMultiplier - 1) * 12 +
+                audioMetrics.beatPulse * 1.8,
+            ),
+        )
       : 60 + audioMetrics.beatPulse * 1.5;
     this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-8 * dt));
     this.camera.fov = this.currentFov;
