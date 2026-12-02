@@ -8,6 +8,7 @@ export interface PersistentProgress {
   trackVolume: number; // 0..1
   sfxVolume: number; // 0..1
   clearedByLevel: Record<number, DifficultyId[]>;
+  easterEggClearedLevels: number[];
 }
 
 const STORAGE_KEY = 'reactx.save.v1';
@@ -25,6 +26,7 @@ export function createDefaultProgress(): PersistentProgress {
     trackVolume: 0.72,
     sfxVolume: 0.8,
     clearedByLevel: {},
+    easterEggClearedLevels: [],
   };
 }
 
@@ -71,6 +73,17 @@ function sanitizeClearedMap(raw: unknown): Record<number, DifficultyId[]> {
   return result;
 }
 
+function sanitizeLevelList(raw: unknown): number[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const valid = raw.filter(
+    (item): item is number =>
+      typeof item === 'number' && Number.isInteger(item) && item >= 1 && item <= LEVELS.length,
+  );
+  return Array.from(new Set(valid)).sort((a, b) => a - b);
+}
+
 export function loadProgress(storage?: StorageLike): PersistentProgress {
   const target = storage ?? getBrowserStorage();
   const defaults = createDefaultProgress();
@@ -92,6 +105,7 @@ export function loadProgress(storage?: StorageLike): PersistentProgress {
       trackVolume: clamp01(parsed.trackVolume, defaults.trackVolume),
       sfxVolume: clamp01(parsed.sfxVolume, defaults.sfxVolume),
       clearedByLevel: sanitizeClearedMap(parsed.clearedByLevel),
+      easterEggClearedLevels: sanitizeLevelList(parsed.easterEggClearedLevels),
     };
   } catch {
     return defaults;
@@ -114,9 +128,15 @@ export function recordLevelVictory(
   progress: PersistentProgress,
   levelId: number,
   difficulty: DifficultyId,
+  easterEggCleared = false,
 ): { updated: PersistentProgress; newlyUnlockedLevel: number | null } {
   const existing = progress.clearedByLevel[levelId] ?? [];
   const nextClearedForLevel = existing.includes(difficulty) ? existing : [...existing, difficulty];
+
+  const nextEasterEggClearedLevels =
+    easterEggCleared && !progress.easterEggClearedLevels.includes(levelId)
+      ? [...progress.easterEggClearedLevels, levelId].sort((a, b) => a - b)
+      : progress.easterEggClearedLevels;
 
   const candidateUnlock = Math.min(LEVELS.length, levelId + 1);
   const newlyUnlockedLevel = candidateUnlock > progress.unlockedLevel ? candidateUnlock : null;
@@ -128,6 +148,7 @@ export function recordLevelVictory(
       ...progress.clearedByLevel,
       [levelId]: nextClearedForLevel,
     },
+    easterEggClearedLevels: nextEasterEggClearedLevels,
   };
 
   return { updated, newlyUnlockedLevel };

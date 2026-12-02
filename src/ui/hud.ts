@@ -1,4 +1,5 @@
 import type { AudioVisualMetrics } from '../audio/audioEngine.ts';
+import type { SongPattern } from '../audio/songs.ts';
 import { SPEED_BOOST_INTERVAL_SECONDS } from '../config/constants.ts';
 import type { GameSimulation } from '../game/simulation.ts';
 import { byId } from './domElements.ts';
@@ -70,6 +71,11 @@ export class HudUI {
       tick.style.left = `${(sec / sim.targetDurationSeconds) * 100}%`;
       this.boostMarkers.appendChild(tick);
     }
+  }
+
+  activateHiddenTrack(song: SongPattern, difficultyLabel: string): void {
+    this.levelName.textContent = song.title.replace(/^XX \/\/\s*/, '');
+    this.diffLabel.textContent = `${difficultyLabel.toUpperCase()} · ${song.bpm} BPM`;
   }
 
   update(sim: GameSimulation, metrics: AudioVisualMetrics): void {

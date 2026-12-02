@@ -1,3 +1,5 @@
+import { EASTER_EGG_ACCENT_HEX, EASTER_EGG_BG_HEX, EASTER_EGG_SECONDARY_HEX } from './constants.ts';
+
 export type LevelLetter = 'R' | 'e' | 'a' | 'c' | 't' | 'X';
 
 export interface LevelConfig {
@@ -115,4 +117,17 @@ export function getLevelById(levelId: number): LevelConfig {
     return LEVELS[0] as LevelConfig;
   }
   return found;
+}
+
+/**
+ * Returns a copy of the given level themed with the black easter-egg accent color
+ * while keeping visible silver secondary contrast and dark background separation.
+ */
+export function createBlackAccentLevel(level: LevelConfig): LevelConfig {
+  return {
+    ...level,
+    accentHex: EASTER_EGG_ACCENT_HEX,
+    secondaryHex: EASTER_EGG_SECONDARY_HEX,
+    bgTintHex: EASTER_EGG_BG_HEX,
+  };
 }

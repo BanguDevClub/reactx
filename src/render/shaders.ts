@@ -113,10 +113,19 @@ export function createGridMaterial(laneWidth: number): {
         float crossResponse = 0.18 + uMid * 0.35 + uTreble * 0.25 + shockwave * 0.45;
         float gridIntensity = (lineX + glowX) * laneResponse + lineZ * crossResponse;
 
+        float accentLum = dot(uAccentColor, vec3(0.299, 0.587, 0.114));
+        float darkAccent = 1.0 - smoothstep(0.0, 0.12, accentLum);
+
         vec3 lineColor = mix(uAccentColor, uSecondaryColor, clamp(0.25 * pulseWave + laneBand * 0.45, 0.0, 0.75));
+        vec3 darkLineColor = mix(uAccentColor, uSecondaryColor * 0.72, clamp(0.35 + 0.35 * pulseWave + 0.45 * laneBand, 0.0, 1.0));
+        lineColor = mix(lineColor, darkLineColor, darkAccent);
+
         vec3 baseFloor = uBgColor * (0.62 + shipCorridor);
+        baseFloor = mix(baseFloor, uAccentColor * (0.5 + shipCorridor), darkAccent * 0.82);
+
         vec3 color = baseFloor + lineColor * gridIntensity * 0.76;
-        color += uAccentColor * shipCorridor * 0.28;
+        vec3 corridorTint = mix(uAccentColor, uSecondaryColor * 0.32, darkAccent);
+        color += corridorTint * shipCorridor * 0.28;
 
         // Smooth distance fog into horizon background
         float fogFactor = smoothstep(85.0, 275.0, distZ);
@@ -206,13 +215,20 @@ export function createBarrierMaterial(): {
         float wavePhase = vUv.y * 5.0 - uTime * 5.5 + vWorldX * 0.12;
         float innerScan = pow(0.5 + 0.5 * sin(wavePhase), 3.0) * (0.14 + uMid * 0.36 + uTreble * 0.22);
 
+        float accentLum = dot(uAccentColor, vec3(0.299, 0.587, 0.114));
+        float darkAccent = 1.0 - smoothstep(0.0, 0.12, accentLum);
+
         vec3 accentShade = mix(uAccentColor, uSecondaryColor, 0.25 * uMid);
+        vec3 darkRimShade = mix(uAccentColor, uSecondaryColor * 0.85, 0.65 + 0.25 * uMid);
+        vec3 effectiveShade = mix(accentShade, darkRimShade, darkAccent);
+
         vec3 coreColor = mix(uBgColor * 0.72, uAccentColor * 0.16, 0.32 + abs(vNormalDir.y) * 0.35 + uBass * 0.28);
-        coreColor += accentShade * innerScan;
+        coreColor = mix(coreColor, uAccentColor, darkAccent * 0.94);
+        coreColor += effectiveShade * innerScan * mix(1.0, 0.55, darkAccent);
 
         // Strictly level accent color glow scaled cleanly by beat pulse & bass
         float edgeIntensity = 0.62 + uBeatPulse * 0.52 + uBass * 0.28 + uEnergy * 0.18;
-        vec3 rimColor = accentShade * edgeIntensity;
+        vec3 rimColor = effectiveShade * edgeIntensity;
 
         vec3 color = mix(coreColor, rimColor, edgeGlow);
 

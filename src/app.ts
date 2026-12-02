@@ -1,6 +1,9 @@
 import { AudioEngine } from './audio/audioEngine.ts';
+import { HIDDEN_DARK_SONG, HIDDEN_DARK_SONG_ID } from './audio/songs.ts';
+import { EASTER_EGG_SECONDARY_HEX } from './config/constants.ts';
 import { type DifficultyId } from './config/difficulties.ts';
-import { getLevelById, LEVELS } from './config/levels.ts';
+import { createBlackAccentLevel, getLevelById, type LevelConfig, LEVELS } from './config/levels.ts';
+import { DarkEasterEggTracker } from './game/easterEgg.ts';
 import { GameSimulation, type SimulationInputState } from './game/simulation.ts';
 import { SceneRenderer } from './render/sceneRenderer.ts';
 import type { GameScreenState } from './state/gameState.ts';
@@ -28,6 +31,7 @@ export class ReactXApp {
   private progress: PersistentProgress;
   private screen: GameScreenState = 'start';
   private sim: GameSimulation | null = null;
+  private readonly easterEggTracker = new DarkEasterEggTracker();
 
   private readonly inputState: SimulationInputState = {
     leftHeld: false,
@@ -131,18 +135,51 @@ export class ReactXApp {
     this.startLoop();
   }
 
+  private getActiveSongId(): number {
+    return this.easterEggTracker.triggered ? HIDDEN_DARK_SONG_ID : this.progress.selectedLevel;
+  }
+
   private async ensureAudioStarted(): Promise<void> {
     await this.audio.unlock();
-    this.audio.startSong(this.progress.selectedLevel);
+    this.audio.startSong(this.getActiveSongId());
   }
 
   private applyActiveLevelTheme(): void {
     const level = getLevelById(this.progress.selectedLevel);
-    const rootStyle = document.documentElement.style;
-    rootStyle.setProperty('--level-accent', level.accentHex);
-    rootStyle.setProperty('--level-secondary', level.secondaryHex);
-    rootStyle.setProperty('--level-bg', level.bgTintHex);
+    this.applyLevelTheme(level, false);
+  }
+
+  private applyLevelTheme(level: LevelConfig, isBlackTheme: boolean): void {
+    const rootEl = document.documentElement;
+    if (isBlackTheme) {
+      rootEl.dataset.theme = 'black';
+    } else {
+      delete rootEl.dataset.theme;
+    }
+    rootEl.style.setProperty('--level-accent', level.accentHex);
+    rootEl.style.setProperty('--level-secondary', level.secondaryHex);
+    rootEl.style.setProperty('--level-bg', level.bgTintHex);
     this.renderer.applyLevelTheme(level);
+  }
+
+  private activateDarkEasterEgg(): void {
+    if (!this.sim) {
+      return;
+    }
+    this.progress = {
+      ...this.progress,
+      trackVolume: 1,
+      sfxVolume: 1,
+    };
+    saveProgress(this.progress);
+    this.audio.setVolumes(1, 1);
+    this.startScreen.sync(this.progress);
+    void this.audio.unlock();
+    this.audio.startHiddenDarkSong();
+
+    this.applyLevelTheme(createBlackAccentLevel(this.sim.level), true);
+    this.hud.activateHiddenTrack(HIDDEN_DARK_SONG, this.sim.difficulty.label);
+    this.renderer.triggerImpactShake(0.85);
   }
 
   private selectLevel(levelId: number): void {
@@ -192,6 +229,7 @@ export class ReactXApp {
   }
 
   private startRun(): void {
+    this.easterEggTracker.reset();
     void this.ensureAudioStarted();
     this.clearInputState();
 
@@ -240,9 +278,11 @@ export class ReactXApp {
 
   private returnToStartScreen(): void {
     this.clearInputState();
+    this.easterEggTracker.reset();
     this.sim = null;
     this.screen = 'start';
 
+    this.applyActiveLevelTheme();
     this.audio.setPaused(false);
     this.audio.setTempoScale(1);
     this.audio.startSong(this.progress.selectedLevel);
@@ -386,6 +426,18 @@ export class ReactXApp {
       if (this.screen === 'playing' && this.sim) {
         const events = this.sim.step(dt, this.inputState, metrics.musicIntensity);
 
+        if (
+          this.sim.status === 'running' &&
+          this.easterEggTracker.update(
+            dt,
+            this.sim.difficulty.id,
+            this.progress.trackVolume,
+            this.sim.status,
+          )
+        ) {
+          this.activateDarkEasterEgg();
+        }
+
         if (events.laneChanged && events.laneDirection !== 0) {
           this.audio.playLaneChange(events.laneDirection);
         }
@@ -401,7 +453,10 @@ export class ReactXApp {
           this.clearInputState();
           this.audio.playCrash();
           this.audio.setPaused(true);
-          this.renderer.triggerShipCrash(this.sim.shipWorldX, this.sim.level.accentHex);
+          const crashAccent = this.easterEggTracker.triggered
+            ? EASTER_EGG_SECONDARY_HEX
+            : this.sim.level.accentHex;
+          this.renderer.triggerShipCrash(this.sim.shipWorldX, crashAccent);
           this.hud.setVisible(false);
           this.endOverlay.showCrash(this.sim);
         } else if (events.victory) {
@@ -412,6 +467,7 @@ export class ReactXApp {
             this.progress,
             this.sim.level.id,
             this.sim.difficulty.id,
+            this.easterEggTracker.triggered,
           );
           this.progress = updated;
           saveProgress(this.progress);
@@ -421,6 +477,7 @@ export class ReactXApp {
             this.sim,
             newlyUnlockedLevel,
             this.sim.level.id < LEVELS.length,
+            this.easterEggTracker.triggered,
           );
         } else {
           this.hud.update(this.sim, metrics);

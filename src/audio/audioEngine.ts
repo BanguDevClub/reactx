@@ -11,6 +11,7 @@ import {
   type BassFxMode,
   computeSongStepActivity,
   getSongById,
+  HIDDEN_DARK_SONG_ID,
   midiToFreq,
   type OscType,
   type SongMood,
@@ -32,6 +33,100 @@ const SPECTRUM_BINS = 32;
 const SCHEDULE_AHEAD_SECONDS = 0.12;
 const LOOKAHEAD_INTERVAL_MS = 25;
 
+interface MoodSynthProfile {
+  readonly kickWave: OscType;
+  readonly kickStartHz: number;
+  readonly kickEndHz: number;
+  readonly kickSweepDur: number;
+  readonly kickGain: number;
+  readonly snareFilterHz: number;
+  readonly snareQ: number;
+  readonly snareNoiseGain: number;
+  readonly snareBodyWave: OscType;
+  readonly snareBodyStartHz: number;
+  readonly snareBodyEndHz: number;
+  readonly snareBodyGain: number;
+  readonly leadLayerWave: OscType;
+  readonly leadDetuneCents: number;
+  readonly leadBaseCutoffHz: number;
+  readonly leadCutoffRangeHz: number;
+}
+
+const MOOD_SYNTH_PROFILES: Record<SongMood, MoodSynthProfile> = {
+  happy: {
+    kickWave: 'triangle',
+    kickStartHz: 148,
+    kickEndHz: 46,
+    kickSweepDur: 0.095,
+    kickGain: 0.54,
+    snareFilterHz: 2400,
+    snareQ: 0.9,
+    snareNoiseGain: 0.23,
+    snareBodyWave: 'triangle',
+    snareBodyStartHz: 195,
+    snareBodyEndHz: 95,
+    snareBodyGain: 0.18,
+    leadLayerWave: 'square',
+    leadDetuneCents: 7,
+    leadBaseCutoffHz: 950,
+    leadCutoffRangeHz: 11000,
+  },
+  industrial: {
+    kickWave: 'sine',
+    kickStartHz: 165,
+    kickEndHz: 42,
+    kickSweepDur: 0.095,
+    kickGain: 0.54,
+    snareFilterHz: 2800,
+    snareQ: 1.8,
+    snareNoiseGain: 0.23,
+    snareBodyWave: 'square',
+    snareBodyStartHz: 310,
+    snareBodyEndHz: 135,
+    snareBodyGain: 0.11,
+    leadLayerWave: 'square',
+    leadDetuneCents: 11,
+    leadBaseCutoffHz: 950,
+    leadCutoffRangeHz: 11000,
+  },
+  boss: {
+    kickWave: 'triangle',
+    kickStartHz: 185,
+    kickEndHz: 32,
+    kickSweepDur: 0.095,
+    kickGain: 0.62,
+    snareFilterHz: 1900,
+    snareQ: 0.9,
+    snareNoiseGain: 0.27,
+    snareBodyWave: 'triangle',
+    snareBodyStartHz: 195,
+    snareBodyEndHz: 95,
+    snareBodyGain: 0.18,
+    leadLayerWave: 'sawtooth',
+    leadDetuneCents: 14,
+    leadBaseCutoffHz: 950,
+    leadCutoffRangeHz: 11000,
+  },
+  dark: {
+    kickWave: 'sine',
+    kickStartHz: 215,
+    kickEndHz: 28,
+    kickSweepDur: 0.085,
+    kickGain: 0.68,
+    snareFilterHz: 1650,
+    snareQ: 1.35,
+    snareNoiseGain: 0.3,
+    snareBodyWave: 'sawtooth',
+    snareBodyStartHz: 235,
+    snareBodyEndHz: 78,
+    snareBodyGain: 0.21,
+    leadLayerWave: 'sawtooth',
+    leadDetuneCents: 18,
+    leadBaseCutoffHz: 720,
+    leadCutoffRangeHz: 8500,
+  },
+};
+
 function createDriveCurve(drive: number): Float32Array<ArrayBuffer> {
   const samples = 256;
   const curve = new Float32Array(new ArrayBuffer(samples * 4));
@@ -45,7 +140,11 @@ function createDriveCurve(drive: number): Float32Array<ArrayBuffer> {
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private trackGain: GainNode | null = null;
+  private songOutput: GainNode | null = null;
   private echoSend: GainNode | null = null;
+  private echoDelay: DelayNode | null = null;
+  private echoFilter: BiquadFilterNode | null = null;
+  private echoFeedback: GainNode | null = null;
   private trackFilter: BiquadFilterNode | null = null;
   private sfxGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
@@ -115,13 +214,19 @@ export class AudioEngine {
       return;
     }
     this.ensureContext();
+    this.resetSongBus();
     this.isPlayingTrack = true;
     this.currentStep = 0;
     this.lastBassFreq = null;
     if (this.ctx) {
       this.nextNoteTime = this.ctx.currentTime + 0.03;
       this.startSchedulerLoop();
+      this.scheduleAhead();
     }
+  }
+
+  startHiddenDarkSong(): void {
+    this.startSong(HIDDEN_DARK_SONG_ID);
   }
 
   stopSong(): void {
@@ -327,23 +432,6 @@ export class AudioEngine {
 
     const sfxGain = ctx.createGain();
 
-    // Subtle slapback echo bus for leads, arps, and silence tail decays
-    const echoSend = ctx.createGain();
-    echoSend.gain.setValueAtTime(0.24, ctx.currentTime);
-    const echoDelay = ctx.createDelay(1.0);
-    echoDelay.delayTime.setValueAtTime(0.24, ctx.currentTime);
-    const echoFilter = ctx.createBiquadFilter();
-    echoFilter.type = 'lowpass';
-    echoFilter.frequency.setValueAtTime(2400, ctx.currentTime);
-    const echoFeedback = ctx.createGain();
-    echoFeedback.gain.setValueAtTime(0.28, ctx.currentTime);
-
-    echoSend.connect(echoDelay);
-    echoDelay.connect(echoFilter);
-    echoFilter.connect(trackGain);
-    echoFilter.connect(echoFeedback);
-    echoFeedback.connect(echoDelay);
-
     trackGain.connect(trackFilter);
     trackFilter.connect(analyser);
     analyser.connect(compressor);
@@ -352,15 +440,69 @@ export class AudioEngine {
 
     this.ctx = ctx;
     this.trackGain = trackGain;
-    this.echoSend = echoSend;
     this.trackFilter = trackFilter;
     this.sfxGain = sfxGain;
     this.analyser = analyser;
     this.noiseBuffer = createNoiseBuffer(ctx, 1);
     this.driveCurve = createDriveCurve(5.5);
 
+    this.resetSongBus();
     this.applyGainLevels();
     this.applyPauseFilter();
+  }
+
+  /**
+   * Replaces the per-song output and slapback delay bus so switching tracks mid-run
+   * cleanly cuts off lookahead-scheduled notes and delay tails from the previous song.
+   */
+  private resetSongBus(): void {
+    if (!this.ctx || !this.trackGain) {
+      return;
+    }
+    const now = this.ctx.currentTime;
+
+    if (this.songOutput) {
+      this.songOutput.gain.setValueAtTime(0, now);
+      this.songOutput.disconnect();
+    }
+    if (this.echoSend) {
+      this.echoSend.disconnect();
+    }
+    if (this.echoDelay) {
+      this.echoDelay.disconnect();
+    }
+    if (this.echoFilter) {
+      this.echoFilter.disconnect();
+    }
+    if (this.echoFeedback) {
+      this.echoFeedback.disconnect();
+    }
+
+    const songOutput = this.ctx.createGain();
+    songOutput.gain.setValueAtTime(1, now);
+    songOutput.connect(this.trackGain);
+
+    const echoSend = this.ctx.createGain();
+    echoSend.gain.setValueAtTime(0.24, now);
+    const echoDelay = this.ctx.createDelay(1.0);
+    echoDelay.delayTime.setValueAtTime(0.24, now);
+    const echoFilter = this.ctx.createBiquadFilter();
+    echoFilter.type = 'lowpass';
+    echoFilter.frequency.setValueAtTime(2400, now);
+    const echoFeedback = this.ctx.createGain();
+    echoFeedback.gain.setValueAtTime(0.28, now);
+
+    echoSend.connect(echoDelay);
+    echoDelay.connect(echoFilter);
+    echoFilter.connect(songOutput);
+    echoFilter.connect(echoFeedback);
+    echoFeedback.connect(echoDelay);
+
+    this.songOutput = songOutput;
+    this.echoSend = echoSend;
+    this.echoDelay = echoDelay;
+    this.echoFilter = echoFilter;
+    this.echoFeedback = echoFeedback;
   }
 
   private applyGainLevels(): void {
@@ -412,7 +554,7 @@ export class AudioEngine {
   }
 
   private scheduleStep(step: number, time: number): void {
-    if (!this.ctx || !this.trackGain) {
+    if (!this.ctx || !this.songOutput) {
       return;
     }
     const song = this.activeSong;
@@ -472,62 +614,59 @@ export class AudioEngine {
   }
 
   private triggerKick(time: number, mood: SongMood): void {
-    if (!this.ctx || !this.trackGain) return;
+    if (!this.ctx || !this.songOutput) return;
+    const profile = MOOD_SYNTH_PROFILES[mood];
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = mood === 'industrial' ? 'sine' : 'triangle';
-    const startHz = mood === 'boss' ? 185 : mood === 'industrial' ? 165 : 148;
-    const endHz = mood === 'boss' ? 32 : mood === 'industrial' ? 42 : 46;
-    osc.frequency.setValueAtTime(startHz, time);
-    osc.frequency.exponentialRampToValueAtTime(endHz, time + 0.095);
+    osc.type = profile.kickWave;
+    osc.frequency.setValueAtTime(profile.kickStartHz, time);
+    osc.frequency.exponentialRampToValueAtTime(profile.kickEndHz, time + profile.kickSweepDur);
 
-    gain.gain.setValueAtTime(mood === 'boss' ? 0.62 : 0.54, time);
+    gain.gain.setValueAtTime(profile.kickGain, time);
     gain.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
 
     osc.connect(gain);
-    gain.connect(this.trackGain);
+    gain.connect(this.songOutput);
     osc.start(time);
     osc.stop(time + 0.14);
   }
 
   private triggerSnare(time: number, mood: SongMood): void {
-    if (!this.ctx || !this.trackGain || !this.noiseBuffer) return;
+    if (!this.ctx || !this.songOutput || !this.noiseBuffer) return;
+    const profile = MOOD_SYNTH_PROFILES[mood];
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(
-      mood === 'industrial' ? 2800 : mood === 'boss' ? 1900 : 2400,
-      time,
-    );
-    filter.Q.setValueAtTime(mood === 'industrial' ? 1.8 : 0.9, time);
+    filter.frequency.setValueAtTime(profile.snareFilterHz, time);
+    filter.Q.setValueAtTime(profile.snareQ, time);
 
     const noiseGain = this.ctx.createGain();
-    noiseGain.gain.setValueAtTime(mood === 'boss' ? 0.27 : 0.23, time);
+    noiseGain.gain.setValueAtTime(profile.snareNoiseGain, time);
     noiseGain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
 
     noise.connect(filter);
     filter.connect(noiseGain);
-    noiseGain.connect(this.trackGain);
+    noiseGain.connect(this.songOutput);
     noise.start(time);
     noise.stop(time + 0.12);
 
     const body = this.ctx.createOscillator();
     const bodyGain = this.ctx.createGain();
-    body.type = mood === 'industrial' ? 'square' : 'triangle';
-    body.frequency.setValueAtTime(mood === 'industrial' ? 310 : 195, time);
-    body.frequency.exponentialRampToValueAtTime(mood === 'industrial' ? 135 : 95, time + 0.06);
-    bodyGain.gain.setValueAtTime(mood === 'industrial' ? 0.11 : 0.18, time);
+    body.type = profile.snareBodyWave;
+    body.frequency.setValueAtTime(profile.snareBodyStartHz, time);
+    body.frequency.exponentialRampToValueAtTime(profile.snareBodyEndHz, time + 0.06);
+    bodyGain.gain.setValueAtTime(profile.snareBodyGain, time);
     bodyGain.gain.exponentialRampToValueAtTime(0.001, time + 0.075);
     body.connect(bodyGain);
-    bodyGain.connect(this.trackGain);
+    bodyGain.connect(this.songOutput);
     body.start(time);
     body.stop(time + 0.08);
   }
 
   private triggerHat(time: number, open: boolean): void {
-    if (!this.ctx || !this.trackGain || !this.noiseBuffer) return;
+    if (!this.ctx || !this.songOutput || !this.noiseBuffer) return;
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
 
@@ -542,7 +681,7 @@ export class AudioEngine {
 
     noise.connect(hp);
     hp.connect(gain);
-    gain.connect(this.trackGain);
+    gain.connect(this.songOutput);
     noise.start(time);
     noise.stop(time + dur + 0.01);
   }
@@ -556,7 +695,7 @@ export class AudioEngine {
     filterOpen: number,
     bpm: number,
   ): void {
-    if (!this.ctx || !this.trackGain) return;
+    if (!this.ctx || !this.songOutput) return;
 
     const prevFreq = this.lastBassFreq ?? freq * 0.78;
     this.lastBassFreq = freq;
@@ -575,7 +714,7 @@ export class AudioEngine {
       subGain.gain.exponentialRampToValueAtTime(0.001, time + dropDur);
 
       subOsc.connect(subGain);
-      subGain.connect(this.trackGain);
+      subGain.connect(this.songOutput);
       subOsc.start(time);
       subOsc.stop(time + dropDur + 0.02);
       return;
@@ -602,7 +741,7 @@ export class AudioEngine {
       subGain.gain.setValueAtTime(0.16, time);
       subGain.gain.exponentialRampToValueAtTime(0.001, time + dur);
       subOsc.connect(subGain);
-      subGain.connect(this.trackGain);
+      subGain.connect(this.songOutput);
       subOsc.start(time);
       subOsc.stop(time + dur + 0.015);
     }
@@ -660,7 +799,7 @@ export class AudioEngine {
     } else {
       filter.connect(gain);
     }
-    gain.connect(this.trackGain);
+    gain.connect(this.songOutput);
     osc.start(time);
     osc.stop(time + dur + 0.015);
   }
@@ -672,7 +811,7 @@ export class AudioEngine {
     wave: OscType,
     filterOpen: number,
   ): void {
-    if (!this.ctx || !this.trackGain) return;
+    if (!this.ctx || !this.songOutput) return;
     const osc = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
@@ -689,7 +828,7 @@ export class AudioEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.trackGain);
+    gain.connect(this.songOutput);
     if (this.echoSend) {
       gain.connect(this.echoSend);
     }
@@ -705,7 +844,8 @@ export class AudioEngine {
     filterOpen: number,
     mood: SongMood,
   ): void {
-    if (!this.ctx || !this.trackGain) return;
+    if (!this.ctx || !this.songOutput) return;
+    const profile = MOOD_SYNTH_PROFILES[mood];
     const oscA = this.ctx.createOscillator();
     const oscB = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();
@@ -713,12 +853,13 @@ export class AudioEngine {
 
     oscA.type = wave;
     oscA.frequency.setValueAtTime(freq, time);
-    oscB.type = mood === 'boss' ? 'sawtooth' : 'square';
+    oscB.type = profile.leadLayerWave;
     oscB.frequency.setValueAtTime(freq, time);
-    oscB.detune.setValueAtTime(mood === 'boss' ? 14 : mood === 'industrial' ? 11 : 7, time);
+    oscB.detune.setValueAtTime(profile.leadDetuneCents, time);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(950 + filterOpen * 11000, time);
+    const cutoff = profile.leadBaseCutoffHz + filterOpen * profile.leadCutoffRangeHz;
+    filter.frequency.setValueAtTime(cutoff, time);
 
     gain.gain.setValueAtTime(0.001, time);
     gain.gain.linearRampToValueAtTime(0.12, time + 0.01);
@@ -728,7 +869,7 @@ export class AudioEngine {
     oscA.connect(filter);
     oscB.connect(filter);
     filter.connect(gain);
-    gain.connect(this.trackGain);
+    gain.connect(this.songOutput);
     if (this.echoSend) {
       gain.connect(this.echoSend);
     }
@@ -740,7 +881,7 @@ export class AudioEngine {
   }
 
   private triggerHarmony(time: number, freq: number, dur: number, filterOpen: number): void {
-    if (!this.ctx || !this.trackGain) return;
+    if (!this.ctx || !this.songOutput) return;
     const osc = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
@@ -757,7 +898,7 @@ export class AudioEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.trackGain);
+    gain.connect(this.songOutput);
     if (this.echoSend) {
       gain.connect(this.echoSend);
     }

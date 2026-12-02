@@ -28,3 +28,14 @@ export const LANE_HOLD_REPEAT_INTERVAL = 0.075;
 /** Forgiving AABB half-extents for ship vs barrier collision in world units. */
 export const COLLISION_HALF_X = 0.92;
 export const COLLISION_HALF_Z = 1.45;
+
+/**
+ * Duration (in seconds) of muted gameplay on Hard difficulty required
+ * to trigger the hidden dark high-velocity easter egg.
+ */
+export const EASTER_EGG_TRIGGER_SECONDS = 60;
+
+/** Black accent theme palette applied when the easter egg triggers. */
+export const EASTER_EGG_ACCENT_HEX = '#000000';
+export const EASTER_EGG_SECONDARY_HEX = '#a1a1aa';
+export const EASTER_EGG_BG_HEX = '#121218';

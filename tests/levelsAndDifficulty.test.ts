@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES, getDifficultyById } from '../src/config/difficulties.ts';
-import { LEVELS } from '../src/config/levels.ts';
+import { createBlackAccentLevel, LEVELS } from '../src/config/levels.ts';
 
 describe('Levels & Difficulties configuration', () => {
   it('defines 6 levels spelling ReactX with monotonically rising velocity, spawn rate, and density', () => {
@@ -35,5 +35,18 @@ describe('Levels & Difficulties configuration', () => {
 
     expect(easy.velocityMultiplier).toBeLessThan(normal.velocityMultiplier);
     expect(normal.velocityMultiplier).toBeLessThan(hard.velocityMultiplier);
+  });
+
+  it('creates a black accent level theme while preserving level gameplay attributes', () => {
+    for (const level of LEVELS) {
+      const themed = createBlackAccentLevel(level);
+      expect(themed.accentHex).toBe('#000000');
+      expect(themed.id).toBe(level.id);
+      expect(themed.letter).toBe(level.letter);
+      expect(themed.baseVelocity).toBe(level.baseVelocity);
+      expect(themed.baseSpawnInterval).toBe(level.baseSpawnInterval);
+      expect(themed.baseDensity).toBe(level.baseDensity);
+      expect(themed.maxBlockedRun).toBe(level.maxBlockedRun);
+    }
   });
 });

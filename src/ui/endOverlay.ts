@@ -51,8 +51,15 @@ export class EndOverlayUI {
     this.setVisible(true);
   }
 
-  showVictory(sim: GameSimulation, newlyUnlockedLevel: number | null, hasNextLevel: boolean): void {
-    this.eyebrow.textContent = `${sim.difficulty.label.toUpperCase()} CLEAR`;
+  showVictory(
+    sim: GameSimulation,
+    newlyUnlockedLevel: number | null,
+    hasNextLevel: boolean,
+    isEasterEggClear = false,
+  ): void {
+    this.eyebrow.textContent = isEasterEggClear
+      ? 'OBSIDIAN EASTER EGG CLEAR'
+      : `${sim.difficulty.label.toUpperCase()} CLEAR`;
     this.title.textContent = 'CLEARED';
     this.subtitle.textContent = `Conquered "${sim.level.letter}" — ${sim.level.name}`;
 

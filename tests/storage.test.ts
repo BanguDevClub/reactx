@@ -54,5 +54,39 @@ describe('Progress persistence & level unlocking', () => {
     expect(loaded.trackVolume).toBe(0.45);
     expect(loaded.sfxVolume).toBe(0.9);
     expect(loaded.clearedByLevel[6]).toEqual(['hard']);
+    expect(loaded.easterEggClearedLevels).toEqual([]);
+  });
+
+  it('persists easter egg clears per level and keeps backward compatibility with older saves', () => {
+    const storage = createMemoryStorage();
+    const progress = createDefaultProgress();
+
+    const easterWin = recordLevelVictory(progress, 2, 'hard', true);
+    expect(easterWin.updated.clearedByLevel[2]).toEqual(['hard']);
+    expect(easterWin.updated.easterEggClearedLevels).toEqual([2]);
+
+    // Subsequent standard clear on easy must not erase easter egg clear status
+    const normalReplay = recordLevelVictory(easterWin.updated, 2, 'easy', false);
+    expect(normalReplay.updated.easterEggClearedLevels).toEqual([2]);
+
+    saveProgress(normalReplay.updated, storage);
+    const loaded = loadProgress(storage);
+    expect(loaded.easterEggClearedLevels).toEqual([2]);
+
+    // Legacy save payload without easterEggClearedLevels loads cleanly
+    storage.setItem(
+      'reactx.save.v1',
+      JSON.stringify({
+        unlockedLevel: 3,
+        selectedLevel: 2,
+        selectedDifficulty: 'hard',
+        trackVolume: 0,
+        sfxVolume: 0.5,
+        clearedByLevel: { 1: ['easy'], 2: ['normal'] },
+      }),
+    );
+    const legacyLoaded = loadProgress(storage);
+    expect(legacyLoaded.unlockedLevel).toBe(3);
+    expect(legacyLoaded.easterEggClearedLevels).toEqual([]);
   });
 });

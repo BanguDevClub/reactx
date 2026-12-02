@@ -3,6 +3,7 @@ import { DIFFICULTIES, getDifficultyById, type DifficultyId } from '../config/di
 import { getLevelById, LEVELS } from '../config/levels.ts';
 import type { PersistentProgress } from '../state/storage.ts';
 import { byId, setOverlayVisible } from './domElements.ts';
+import { getLetterClearVisualState } from './letterEffects.ts';
 
 export interface StartScreenCallbacks {
   onSelectLevel(levelId: number): void;
@@ -55,10 +56,15 @@ export class StartScreenUI {
 
       const unlocked = level.id <= progress.unlockedLevel;
       const selected = level.id === progress.selectedLevel;
+      const visualState = getLetterClearVisualState(progress, level, unlocked);
 
+      btn.style.setProperty('--letter-color', visualState.accentColor);
       btn.classList.toggle('letter-btn--unlocked', unlocked);
       btn.classList.toggle('letter-btn--locked', !unlocked);
       btn.classList.toggle('letter-btn--selected', selected);
+      btn.classList.toggle('letter-btn--cleared-normal', visualState.hasNormalGlow);
+      btn.classList.toggle('letter-btn--cleared-hard', visualState.hasHardMotion);
+      btn.classList.toggle('letter-btn--easter-egg', visualState.hasBlackEasterEggAccent);
       btn.setAttribute('aria-checked', selected ? 'true' : 'false');
       btn.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
 
@@ -74,7 +80,8 @@ export class StartScreenUI {
         for (const diffId of cleared) {
           const dot = document.createElement('span');
           dot.className = 'clear-dot';
-          dot.title = `Cleared on ${diffId}`;
+          const isEasterEggDot = diffId === 'hard' && visualState.hasBlackEasterEggAccent;
+          dot.title = isEasterEggDot ? 'Cleared on hard (Easter Egg)' : `Cleared on ${diffId}`;
           clearedDots.appendChild(dot);
         }
       }
@@ -125,6 +132,7 @@ export class StartScreenUI {
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-label', `Level ${level.id}: ${level.letter} - ${level.name}`);
       btn.style.setProperty('--letter-color', level.accentHex);
+      btn.style.setProperty('--letter-index', String(level.id - 1));
 
       const indexSpan = document.createElement('span');
       indexSpan.className = 'letter-btn__index';

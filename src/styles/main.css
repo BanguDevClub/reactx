@@ -233,6 +233,42 @@ body,
   background: rgba(255, 255, 255, 0.06);
 }
 
+/* Normal clear: soft luminous glow effect */
+.letter-btn--cleared-normal {
+  border-color: color-mix(in srgb, var(--letter-color) 44%, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--letter-color) 26%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--letter-color) 12%, transparent);
+}
+
+.letter-btn--cleared-normal .letter-btn__glyph {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--letter-color) 55%, transparent);
+}
+
+/* Hard clear: continuous kinetic motion effect */
+.letter-btn--cleared-hard .letter-btn__glyph {
+  display: inline-block;
+  will-change: transform;
+  animation: letter-hard-motion 2.2s ease-in-out infinite;
+  animation-delay: calc(var(--letter-index, 0) * -220ms);
+}
+
+@keyframes letter-hard-motion {
+  0%,
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-4px) scale(1.05) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-1px) scale(1.02) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-4px) scale(1.05) rotate(2deg);
+  }
+}
+
 .letter-btn--selected {
   border-color: var(--letter-color);
   background: color-mix(in srgb, var(--letter-color) 16%, rgba(8, 16, 28, 0.9));
@@ -246,6 +282,49 @@ body,
 .letter-btn--selected .letter-btn__glyph {
   color: var(--letter-color);
   text-shadow: 0 0 18px color-mix(in srgb, var(--letter-color) 65%, transparent);
+}
+
+/* Easter egg clear: black accent color (#000000) with crisp obsidian contrast */
+.letter-btn--easter-egg {
+  background: rgba(0, 0, 0, 0.92);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 0 16px rgba(0, 0, 0, 0.85),
+    inset 0 0 12px rgba(255, 255, 255, 0.08);
+}
+
+.letter-btn--easter-egg .letter-btn__glyph {
+  color: var(--letter-color);
+  -webkit-text-stroke: 1.25px rgba(255, 255, 255, 0.72);
+  text-shadow:
+    0 0 10px rgba(255, 255, 255, 0.28),
+    0 2px 12px rgba(0, 0, 0, 0.95);
+}
+
+.letter-btn--easter-egg .clear-dot {
+  background: var(--letter-color);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+}
+
+.letter-btn--easter-egg.letter-btn--unlocked:hover {
+  background: rgba(8, 8, 12, 0.96);
+  border-color: rgba(255, 255, 255, 0.52);
+}
+
+.letter-btn--easter-egg.letter-btn--selected {
+  background: var(--letter-color);
+  border-color: rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 0 calc(16px + var(--beat-pulse) * 18px) rgba(255, 255, 255, 0.24),
+    inset 0 0 14px rgba(255, 255, 255, 0.14);
+}
+
+.letter-btn--easter-egg.letter-btn--selected .letter-btn__glyph {
+  color: var(--letter-color);
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.88);
+  text-shadow:
+    0 0 calc(12px + var(--beat-pulse) * 10px) rgba(255, 255, 255, 0.42),
+    0 0 2px rgba(255, 255, 255, 0.75);
 }
 
 /* Locked levels visibly grayed out */
@@ -882,6 +961,69 @@ kbd {
   flex-direction: column;
   gap: 10px;
   margin-top: 4px;
+}
+
+/* High-contrast black accent theme overrides (hidden easter egg) */
+:root[data-theme='black'] .hud-letter {
+  color: var(--text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: 0 0 calc(10px + var(--beat-pulse) * 10px) rgba(255, 255, 255, 0.22);
+}
+
+:root[data-theme='black'] .hud-eq-bar {
+  background: linear-gradient(to top, var(--level-accent), var(--level-secondary));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+:root[data-theme='black'] .progress-fill {
+  background: linear-gradient(90deg, var(--level-accent) 12%, var(--level-secondary));
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.25);
+}
+
+:root[data-theme='black'] .boost-banner {
+  background: rgba(0, 0, 0, 0.92);
+  border-color: rgba(255, 255, 255, 0.44);
+  box-shadow: 0 0 32px rgba(0, 0, 0, 0.9);
+}
+
+:root[data-theme='black'] .boost-banner span {
+  color: var(--level-secondary);
+}
+
+:root[data-theme='black'] .modal-card {
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.88);
+}
+
+:root[data-theme='black'] .modal-title {
+  color: var(--text-primary);
+  text-shadow: 0 0 20px rgba(0, 0, 0, 0.95);
+}
+
+:root[data-theme='black'] .slider-val {
+  color: var(--level-secondary);
+}
+
+:root[data-theme='black'] .btn--primary {
+  background: var(--level-accent);
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 0 calc(18px + var(--beat-pulse) * 16px) rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme='black'] .btn--primary kbd {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--text-primary);
+}
+
+:root[data-theme='black'] .btn-icon:hover {
+  border-color: var(--level-secondary);
+}
+
+:root[data-theme='black'] .unlock-banner {
+  background: rgba(0, 0, 0, 0.72);
+  border-color: rgba(255, 255, 255, 0.36);
 }
 
 @media (max-width: 760px) {
